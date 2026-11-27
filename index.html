@@ -15,7 +15,7 @@
     <link rel="manifest" href="manifest.json">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Librería para exportar reportes a PDF -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col items-center justify-between pb-8">
 
@@ -90,15 +90,17 @@
                     Guardar preferencias de salud
                 </button>
                 <p id="health-save-msg" class="text-xs text-emerald-600 text-center hidden">¡Perfil actualizado!</p>
-<!-- SECCIÓN PARA VER Y GESTIONAR PREFERENCIAS GUARDADAS -->
-<div class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
-    <h3 class="text-sm font-bold text-slate-800 mb-3">📋 Tus Alergias e Ingredientes Bloqueados</h3>
-    
-    <!-- Contenedor dinámico de la lista -->
-    <div id="health-preferences-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-600 mb-3">
-        <!-- Los elementos guardados se cargarán aquí automáticamente -->
-    </div>
-</div>
+
+                <!-- SECCIÓN PARA VER Y GESTIONAR PREFERENCIAS GUARDADAS -->
+                <div class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+                    <h3 class="text-sm font-bold text-slate-800 mb-3">📋 Tus Alergias e Ingredientes Bloqueados</h3>
+                    
+                    <!-- Contenedor dinámico de la lista -->
+                    <div id="health-preferences-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-600 mb-3">
+                        <!-- Los elementos guardados se cargarán aquí automáticamente -->
+                    </div>
+                </div>
+
                 <!-- Botón de gestión/cancelación en Stripe (Visible solo para PRO) -->
                 <div class="pt-3 border-t border-slate-100 text-center">
                     <button onclick="openStripePortal()" class="text-xs text-rose-500 font-medium hover:underline">
@@ -231,11 +233,13 @@
                     <h4 class="text-xs font-bold uppercase text-emerald-600">Puntos favorables:</h4>
                     <ul id="benefits-list" class="text-xs text-slate-600 space-y-1"></ul>
                 </div>
-<!-- SECCIÓN DE ALTERNATIVAS SALUDABLES (EXCLUSIVO PRO) -->
-<div id="alternatives-section" class="space-y-1 hidden">
-    <h4 class="text-xs font-bold uppercase text-indigo-600">💡 Alternativas más saludables sugeridas:</h4>
-    <ul id="alternatives-list" class="text-xs text-slate-600 space-y-1 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100"></ul>
-</div>
+
+                <!-- SECCIÓN DE ALTERNATIVAS SALUDABLES (EXCLUSIVO PRO) -->
+                <div id="alternatives-section" class="space-y-1 hidden">
+                    <h4 class="text-xs font-bold uppercase text-indigo-600">💡 Alternativas más saludables sugeridas:</h4>
+                    <ul id="alternatives-list" class="text-xs text-slate-600 space-y-1 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100"></ul>
+                </div>
+
                 <!-- Botón para registrar el producto escaneado en el diario (Exclusivo PRO) -->
                 <div id="log-action-container" class="pt-2">
                     <button onclick="addToDailyLog()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
@@ -257,24 +261,25 @@
                     <!-- Los elementos se cargarán dinámicamente aquí -->
                 </div>
             </div>
+
+            <!-- SECCIÓN DE DIARIO DE CONSUMO Y REPORTE (PRO) -->
+            <div id="daily-log-section" class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4 hidden">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                        🍎 Mi Diario de Consumo de Hoy
+                    </h3>
+                    <button onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline">Reiniciar Día</button>
+                </div>
+
+                <div id="daily-items-list" class="space-y-2 max-h-48 overflow-y-auto text-xs text-slate-600 mb-4">
+                    <!-- Se cargan dinámicamente -->
+                </div>
+
+                <button onclick="generateDailyReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
+                    📊 Generar Reporte y Recomendaciones en PDF
+                </button>
+            </div>
         </div>
-        <!-- SECCIÓN DE DIARIO DE CONSUMO Y REPORTE (PRO) -->
-<div id="daily-log-section" class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4 hidden">
-    <div class="flex justify-between items-center mb-3">
-        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-            🍎 Mi Diario de Consumo de Hoy
-        </h3>
-        <button onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline">Reiniciar Día</button>
-    </div>
-
-    <div id="daily-items-list" class="space-y-2 max-h-48 overflow-y-auto text-xs text-slate-600 mb-4">
-        <!-- Se cargan dinámicamente -->
-    </div>
-
-    <button onclick="generateDailyReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
-        📊 Generar Reporte y Recomendaciones en PDF
-    </button>
-</div>
     </div>
 
     <!-- MODAL DE LÍMITE ALCANZADO / PAGO -->
@@ -284,6 +289,50 @@
             <p class="text-xs text-slate-600">Has consumido tus 3 escaneos gratuitos de hoy. Pásate a NutriScan PRO para escaneos ilimitados por solo $35 MXN/mes.</p>
             <button onclick="subscribePRO()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-emerald-600/30">Suscribirse a PRO ($35 MXN/mo)</button>
             <button onclick="closePaywall()" class="text-xs text-slate-400 hover:underline">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- MODAL DE REPORTE PDF -->
+    <div id="pdf-report-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="bg-white max-w-lg w-full p-6 rounded-2xl space-y-4 shadow-2xl relative my-8">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="text-base font-bold text-slate-900">📄 Reporte Nutricional Diario</h3>
+                <button onclick="closeReportModal()" class="text-xs text-slate-400 hover:underline">Cerrar</button>
+            </div>
+
+            <div id="report-content-printable" class="space-y-4 text-xs text-slate-700 bg-white p-2">
+                <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border">
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm">NutriScan AI - Resumen de Consumo</h4>
+                        <p id="report-date" class="text-slate-400 text-[10px]"></p>
+                    </div>
+                    <div id="report-avg-badge" class="px-3 py-1.5 rounded-xl text-white font-bold text-sm"></div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold uppercase text-indigo-600 mb-1">Diagnóstico de la IA:</h4>
+                    <p id="report-diagnosis" class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 text-slate-700"></p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold uppercase text-indigo-600 mb-1">Recomendaciones personalizadas:</h4>
+                    <div id="report-recommendations" class="space-y-2"></div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold uppercase text-slate-600 mb-1">Alimentos registrados hoy:</h4>
+                    <ul id="report-items-list" class="space-y-1 bg-slate-50 p-3 rounded-xl border"></ul>
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button onclick="downloadPDF()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition text-xs shadow-md">
+                    📥 Descargar Reporte en PDF
+                </button>
+                <button onclick="closeReportModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-3 rounded-xl transition text-xs">
+                    Cerrar
+                </button>
+            </div>
         </div>
     </div>
 
@@ -342,8 +391,9 @@
                 showApp();
             }
         });
-// Función para cargar las preferencias guardadas del usuario actual
-    async function loadHealthPreferences() {
+
+        // Función para cargar las preferencias guardadas del usuario actual
+        async function loadHealthPreferences() {
             if (!currentUser) return;
 
             const listEl = document.getElementById('health-preferences-list');
@@ -420,6 +470,7 @@
                 alert("No se pudo eliminar el elemento: " + error.message);
             }
         }
+
         async function showApp() {
             document.getElementById('auth-container').classList.add('hidden');
             document.getElementById('app-container').classList.remove('hidden');
@@ -435,11 +486,12 @@
                     badge.textContent = `Escaneos de hoy: ${3 - (data.scans_today || 0)} restantes`;
                 }
 
-setupHealthProfileUI(data);
+                setupHealthProfileUI(data);
 
-            if (typeof loadHealthPreferences === 'function') {
-                loadHealthPreferences();
-            }
+                if (typeof loadHealthPreferences === 'function') {
+                    loadHealthPreferences();
+                }
+
                 if (window.isUserPro) {
                     loadScanHistory();
                 }
@@ -629,7 +681,7 @@ setupHealthProfileUI(data);
             if (imgSrc) {
                 document.getElementById('res-img').src = imgSrc;
             } else {
-                document.getElementById('res-img').src = "data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z'/%3E%3C/svg%3E";
+                document.getElementById('res-img').src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z'/%3E%3C/svg%3E";
             }
 
             document.getElementById('res-name').textContent = a.product_name || a.name;
@@ -737,12 +789,15 @@ setupHealthProfileUI(data);
             btn.disabled = false;
             btn.textContent = 'Guardar preferencias de salud';
 
-           if (!error) {
-            userHealthProfile = { goal, notes };
-            msg.classList.remove('hidden');
-            setTimeout(() => msg.classList.add('hidden'), 2500);
-            if (typeof loadHealthPreferences === 'function') {
-                loadHealthPreferences();
+            if (!error) {
+                userHealthProfile = { goal, notes };
+                msg.classList.remove('hidden');
+                setTimeout(() => msg.classList.add('hidden'), 2500);
+                if (typeof loadHealthPreferences === 'function') {
+                    loadHealthPreferences();
+                }
+            } else {
+                alert('Error al guardar el perfil de salud.');
             }
         }
 
@@ -797,6 +852,7 @@ setupHealthProfileUI(data);
             if (!item) return;
             renderAnalysis(item, null);
         }
+
         let lastAnalyzedProduct = null;
 
         const originalRenderAnalysis = renderAnalysis;
@@ -945,7 +1001,7 @@ setupHealthProfileUI(data);
             document.getElementById('pdf-report-modal').classList.add('hidden');
         }
 
-function downloadPDF() {
+        function downloadPDF() {
             const element = document.getElementById('report-content-printable');
             
             if (!element) {
@@ -953,7 +1009,17 @@ function downloadPDF() {
                 return;
             }
 
-            // Opciones optimizadas para forzar renderizado completo
+            const clone = element.cloneNode(true);
+            const container = document.createElement('div');
+            container.style.position = 'absolute';
+            container.style.left = '-9999px';
+            container.style.top = '0';
+            container.style.width = '700px';
+            container.style.backgroundColor = '#ffffff';
+            container.style.padding = '20px';
+            container.appendChild(clone);
+            document.body.appendChild(container);
+
             const opt = {
                 margin:       10,
                 filename:     `NutriScan_Reporte_${new Date().toISOString().split('T')[0]}.pdf`,
@@ -961,62 +1027,22 @@ function downloadPDF() {
                 html2canvas:  { 
                     scale: 2, 
                     useCORS: true,
-                    letterRendering: true,
-                    scrollY: 0
+                    logging: false,
+                    letterRendering: true
                 },
                 jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            // Creamos un contenedor temporal visible fuera de la pantalla pero procesable
-            html2pdf().from(element).set(opt).save().catch(err => {
+            html2pdf().from(container).set(opt).save().then(() => {
+                document.body.removeChild(container);
+            }).catch(err => {
                 console.error("Error al generar PDF:", err);
+                if (document.body.contains(container)) {
+                    document.body.removeChild(container);
+                }
                 alert("Hubo un error al generar el PDF.");
             });
         }
     </script>
-    <!-- MODAL DE REPORTE PDF (Pégalo aquí, afuera del script) -->
-    <div id="pdf-report-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50 overflow-y-auto">
-        <div class="bg-white max-w-lg w-full p-6 rounded-2xl space-y-4 shadow-2xl relative my-8">
-            <div class="flex justify-between items-center border-b pb-3">
-                <h3 class="text-base font-bold text-slate-900">📄 Reporte Nutricional Diario</h3>
-                <button onclick="closeReportModal()" class="text-xs text-slate-400 hover:underline">Cerrar</button>
-            </div>
-
-            <div id="report-content-printable" class="space-y-4 text-xs text-slate-700 bg-white p-2">
-                <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border">
-                    <div>
-                        <h4 class="font-bold text-slate-800 text-sm">NutriScan AI - Resumen de Consumo</h4>
-                        <p id="report-date" class="text-slate-400 text-[10px]"></p>
-                    </div>
-                    <div id="report-avg-badge" class="px-3 py-1.5 rounded-xl text-white font-bold text-sm"></div>
-                </div>
-
-                <div>
-                    <h4 class="font-bold uppercase text-indigo-600 mb-1">Diagnóstico de la IA:</h4>
-                    <p id="report-diagnosis" class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 text-slate-700"></p>
-                </div>
-
-                <div>
-                    <h4 class="font-bold uppercase text-indigo-600 mb-1">Recomendaciones personalizadas:</h4>
-                    <div id="report-recommendations" class="space-y-2"></div>
-                </div>
-
-                <div>
-                    <h4 class="font-bold uppercase text-slate-600 mb-1">Alimentos registrados hoy:</h4>
-                    <ul id="report-items-list" class="space-y-1 bg-slate-50 p-3 rounded-xl border"></ul>
-                </div>
-            </div>
-
-            <div class="flex gap-2 pt-2">
-                <button onclick="downloadPDF()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition text-xs shadow-md">
-                    📥 Descargar Reporte en PDF
-                </button>
-                <button onclick="closeReportModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-3 rounded-xl transition text-xs">
-                    Cerrar
-                </button>
-            </div>
-        </div>
-    </div>
-
 </body>
 </html>
