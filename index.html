@@ -90,7 +90,15 @@
                     Guardar preferencias de salud
                 </button>
                 <p id="health-save-msg" class="text-xs text-emerald-600 text-center hidden">¡Perfil actualizado!</p>
-
+<!-- SECCIÓN PARA VER Y GESTIONAR PREFERENCIAS GUARDADAS -->
+<div class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+    <h3 class="text-sm font-bold text-slate-800 mb-3">📋 Tus Alergias e Ingredientes Bloqueados</h3>
+    
+    <!-- Contenedor dinámico de la lista -->
+    <div id="health-preferences-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-600 mb-3">
+        <!-- Los elementos guardados se cargarán aquí automáticamente -->
+    </div>
+</div>
                 <!-- Botón de gestión/cancelación en Stripe (Visible solo para PRO) -->
                 <div class="pt-3 border-t border-slate-100 text-center">
                     <button onclick="openStripePortal()" class="text-xs text-rose-500 font-medium hover:underline">
