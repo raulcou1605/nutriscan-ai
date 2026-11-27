@@ -710,12 +710,12 @@ setupHealthProfileUI(data);
             btn.disabled = false;
             btn.textContent = 'Guardar preferencias de salud';
 
-            if (!error) {
-                userHealthProfile = { goal, notes };
-                msg.classList.remove('hidden');
-                setTimeout(() => msg.classList.add('hidden'), 2500);
-            } else {
-                alert('Error al guardar el perfil de salud.');
+           if (!error) {
+            userHealthProfile = { goal, notes };
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 2500);
+            if (typeof loadHealthPreferences === 'function') {
+                loadHealthPreferences();
             }
         }
 
