@@ -408,8 +408,11 @@
                     badge.textContent = `Escaneos de hoy: ${3 - (data.scans_today || 0)} restantes`;
                 }
 
-                setupHealthProfileUI(data);
+setupHealthProfileUI(data);
 
+            if (typeof loadHealthPreferences === 'function') {
+                loadHealthPreferences();
+            }
                 if (window.isUserPro) {
                     loadScanHistory();
                 }
