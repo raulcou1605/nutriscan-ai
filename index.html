@@ -343,51 +343,78 @@
             }
         });
 // Función para cargar las preferencias guardadas del usuario actual
-        async function loadHealthPreferences() {
+    async function loadHealthPreferences() {
             if (!currentUser) return;
 
             const listEl = document.getElementById('health-preferences-list');
             if (!listEl) return;
 
-            // Suponiendo que tu tabla en Supabase se llama 'health_preferences' y tiene columnas 'id', 'user_id', 'ingredient'
             const { data, error } = await supabaseClient
-                .from('health_preferences')
-                .select('*')
-                .eq('user_id', currentUser.id)
-                .order('created_at', { ascending: false });
+                .from('profiles')
+                .select('health_notes')
+                .eq('id', currentUser.id)
+                .single();
 
             if (error) {
                 console.error("Error al cargar preferencias:", error);
                 return;
             }
 
-            if (!data || data.length === 0) {
+            const rawNotes = (data && data.health_notes) ? data.health_notes : '';
+            const items = rawNotes
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            if (items.length === 0) {
                 listEl.innerHTML = `<p class="text-slate-400 text-center py-2">No tienes alergias o ingredientes bloqueados guardados.</p>`;
                 return;
             }
 
-            // Pintamos la lista con un botoncito de eliminar para cada elemento
-            listEl.innerHTML = data.map(item => `
+            listEl.innerHTML = items.map((item, idx) => `
                 <div class="p-2 bg-slate-50 rounded-xl border border-slate-100 flex justify-between items-center">
-                    <span class="font-medium text-slate-700">🚫 ${item.ingredient || item.name}</span>
-                    <button onclick="removeHealthPreference('${item.id}')" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1 text-xs transition">
+                    <span class="font-medium text-slate-700">🚫 ${item}</span>
+                    <button onclick="removeHealthPreference(${idx})" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1 text-xs transition">
                         ✕ Eliminar
                     </button>
                 </div>
             `).join('');
         }
 
-        // Función para eliminar un elemento por su ID de Supabase
-        async function removeHealthPreference(id) {
+        async function removeHealthPreference(indexToRemove) {
+            if (!currentUser) return;
             if (!confirm("¿Estás seguro de eliminar este elemento de tus restricciones?")) return;
 
+            const { data, error: fetchError } = await supabaseClient
+                .from('profiles')
+                .select('health_notes')
+                .eq('id', currentUser.id)
+                .single();
+
+            if (fetchError) {
+                alert("No se pudo leer el perfil: " + fetchError.message);
+                return;
+            }
+
+            const items = ((data && data.health_notes) || '')
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            items.splice(indexToRemove, 1);
+            const updatedNotes = items.join(', ');
+
             const { error } = await supabaseClient
-                .from('health_preferences')
-                .delete()
-                .eq('id', id);
+                .from('profiles')
+                .update({ health_notes: updatedNotes })
+                .eq('id', currentUser.id);
 
             if (!error) {
-                // Recargamos la lista para reflejar el cambio al instante
+                const notesInput = document.getElementById('health-notes');
+                if (notesInput) notesInput.value = updatedNotes;
+                if (typeof userHealthProfile === 'object' && userHealthProfile) {
+                    userHealthProfile.notes = updatedNotes;
+                }
                 loadHealthPreferences();
             } else {
                 alert("No se pudo eliminar el elemento: " + error.message);
