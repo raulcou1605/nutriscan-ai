@@ -199,6 +199,56 @@
                         <span>Analizar con IA Real</span>
                     </button>
 
+                    <!-- BÚSQUEDA POR TEXTO Y CÓDIGO DE BARRAS (OPEN FOOD FACTS) -->
+                    <div class="pt-3 border-t border-slate-100 text-left space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+                                🔎 Búsqueda Rápida o Código de Barras
+                            </span>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+                                Open Food Facts
+                            </span>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input type="text" id="quick-search-input"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();runQuickProductSearch();}"
+                                   placeholder='Ej. "Yogurt griego Oikos sin azúcar" o código 75010553...'
+                                   class="flex-1 text-xs rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                            <button type="button" id="quick-search-btn" onclick="runQuickProductSearch()"
+                                    class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3.5 py-2.5 rounded-xl transition text-xs shadow-sm shrink-0">
+                                Buscar
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="barcode-scanner-btn" onclick="toggleBarcodeScanner()"
+                                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-3 rounded-xl transition text-xs border border-slate-200 flex items-center justify-center gap-1.5">
+                                <span>📷</span>
+                                <span id="barcode-scanner-btn-label">Escanear código de barras</span>
+                            </button>
+                            <button type="button" onclick="fillSampleQuickQuery('Yogurt griego Oikos sin azúcar')"
+                                    class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-2 rounded-xl border border-emerald-200/70 transition shrink-0">
+                                Probar ejemplo
+                            </button>
+                        </div>
+
+                        <!-- Visor de cámara para código de barras -->
+                        <div id="barcode-scanner-panel" class="hidden bg-slate-900 rounded-2xl p-3 space-y-2 border border-slate-700">
+                            <div class="flex items-center justify-between text-[11px] text-emerald-300 font-bold">
+                                <span>Apunta la cámara al código de barras (EAN / UPC)</span>
+                                <button type="button" onclick="stopBarcodeScanner()" class="text-slate-300 hover:text-white text-xs">✕ Cerrar</button>
+                            </div>
+                            <div class="relative w-full h-44 bg-black rounded-xl overflow-hidden flex items-center justify-center">
+                                <video id="barcode-video" class="w-full h-full object-cover" playsinline muted></video>
+                                <div class="absolute inset-x-6 h-0.5 bg-rose-500 shadow-[0_0_10px_2px_rgba(244,63,94,0.85)] pointer-events-none"></div>
+                            </div>
+                            <p id="barcode-status-text" class="text-[11px] text-slate-300 text-center">
+                                Iniciando cámara...
+                            </p>
+                        </div>
+                    </div>
+
                     <!-- BOTÓN PARA ACCEDER AL MODO VERSUS (PRO) -->
                     <div class="pt-2 border-t border-slate-100">
                         <button onclick="toggleVersusMode()" class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
@@ -2844,6 +2894,271 @@
                 showToast('Error: ' + err.message, 'error');
                 btn.disabled = false;
                 btn.textContent = 'Confirmar eliminación';
+            }
+        }
+
+
+        // ==========================================
+        // CÓDIGO DE BARRAS + BÚSQUEDA POR TEXTO (OPEN FOOD FACTS)
+        // ==========================================
+        let barcodeStream = null;
+        let barcodeScanRafId = null;
+        let barcodeDetectorInstance = null;
+
+        function fillSampleQuickQuery(sampleText) {
+            const input = document.getElementById('quick-search-input');
+            if (!input) return;
+            input.value = sampleText;
+            runQuickProductSearch();
+        }
+
+        function setBarcodeStatus(text) {
+            const el = document.getElementById('barcode-status-text');
+            if (el) el.textContent = text;
+        }
+
+        async function toggleBarcodeScanner() {
+            const panel = document.getElementById('barcode-scanner-panel');
+            if (!panel) return;
+            if (!panel.classList.contains('hidden')) {
+                stopBarcodeScanner();
+            } else {
+                await startBarcodeScanner();
+            }
+        }
+
+        function stopBarcodeScanner() {
+            if (barcodeScanRafId) {
+                cancelAnimationFrame(barcodeScanRafId);
+                barcodeScanRafId = null;
+            }
+            if (barcodeStream) {
+                barcodeStream.getTracks().forEach(track => track.stop());
+                barcodeStream = null;
+            }
+            const video = document.getElementById('barcode-video');
+            if (video) {
+                video.srcObject = null;
+            }
+            const panel = document.getElementById('barcode-scanner-panel');
+            if (panel) panel.classList.add('hidden');
+            const label = document.getElementById('barcode-scanner-btn-label');
+            if (label) label.textContent = 'Escanear código de barras';
+        }
+
+        async function startBarcodeScanner() {
+            const panel = document.getElementById('barcode-scanner-panel');
+            const video = document.getElementById('barcode-video');
+            const label = document.getElementById('barcode-scanner-btn-label');
+
+            if (!panel || !video) return;
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast("Tu navegador no permite acceso directo a la cámara. Escribe el código de barras en el buscador.", "warning");
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            if (label) label.textContent = 'Detener cámara';
+            setBarcodeStatus('Solicitando permiso de cámara...');
+
+            try {
+                barcodeStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                video.srcObject = barcodeStream;
+                await video.play();
+
+                if ('BarcodeDetector' in window) {
+                    try {
+                        barcodeDetectorInstance = new window.BarcodeDetector({
+                            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
+                        });
+                    } catch (_) {
+                        barcodeDetectorInstance = new window.BarcodeDetector();
+                    }
+                    setBarcodeStatus('Buscando código de barras en pantalla...');
+                    scanBarcodeFrame(video);
+                } else {
+                    setBarcodeStatus('Lectura automática no soportada aquí. Escribe o pega los dígitos del código en la barra de búsqueda.');
+                }
+            } catch (err) {
+                setBarcodeStatus('No se pudo abrir la cámara: ' + (err.message || err));
+                showToast("No se pudo acceder a la cámara para el código de barras.", "error");
+            }
+        }
+
+        async function scanBarcodeFrame(videoEl) {
+            if (!barcodeStream || !barcodeDetectorInstance) return;
+
+            try {
+                if (videoEl.readyState >= 2) {
+                    const barcodes = await barcodeDetectorInstance.detect(videoEl);
+                    if (barcodes && barcodes.length > 0) {
+                        const rawCode = String(barcodes[0].rawValue || '').trim();
+                        if (rawCode) {
+                            stopBarcodeScanner();
+                            const input = document.getElementById('quick-search-input');
+                            if (input) input.value = rawCode;
+                            showToast(`Código detectado: ${rawCode}`, "success");
+                            await runQuickProductSearch(rawCode);
+                            return;
+                        }
+                    }
+                }
+            } catch (_) {
+                // Continuar intentando en el siguiente cuadro
+            }
+
+            barcodeScanRafId = requestAnimationFrame(() => scanBarcodeFrame(videoEl));
+        }
+
+        async function fetchFromOpenFoodFacts(query) {
+            const clean = String(query || '').trim();
+            const isBarcode = /^[0-9]{6,14}$/.test(clean);
+
+            if (isBarcode) {
+                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`);
+                if (!res.ok) throw new Error("No se pudo consultar Open Food Facts por código de barras.");
+                const data = await res.json();
+                if (data.status !== 1 || !data.product) {
+                    throw new Error(`No se encontró el código ${clean} en Open Food Facts.`);
+                }
+                return { product: data.product, matchedBy: 'barcode', code: clean };
+            }
+
+            const searchUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=5`;
+            const res = await fetch(searchUrl);
+            if (!res.ok) throw new Error("No se pudo buscar en Open Food Facts.");
+            const data = await res.json();
+            const products = Array.isArray(data.products) ? data.products : [];
+            const best = products.find(p => p.product_name || p.product_name_es) || products[0];
+            if (!best) {
+                throw new Error(`No se encontraron resultados para "${clean}" en Open Food Facts.`);
+            }
+            return { product: best, matchedBy: 'text', code: best.code || '' };
+        }
+
+        function buildNutriScanAnalysisFromOFF(offProduct, searchTerm) {
+            const prodName = (
+                offProduct.product_name_es ||
+                offProduct.product_name ||
+                offProduct.generic_name_es ||
+                offProduct.generic_name ||
+                searchTerm
+            ).trim();
+
+            const brand = offProduct.brands ? String(offProduct.brands).split(',')[0].trim() : '';
+            const fullName = brand && !prodName.toLowerCase().includes(brand.toLowerCase())
+                ? `${prodName} (${brand})`
+                : prodName;
+
+            const nutriments = offProduct.nutriments || {};
+            const sugars = Number(nutriments.sugars_100g ?? nutriments.sugars ?? NaN);
+            const sodium = Number(nutriments.sodium_100g ?? NaN);
+            const salt = Number(nutriments.salt_100g ?? (Number.isFinite(sodium) ? sodium * 2.5 : NaN));
+            const satFat = Number(nutriments['saturated-fat_100g'] ?? nutriments['saturated-fat'] ?? NaN);
+            const fiber = Number(nutriments.fiber_100g ?? nutriments.fiber ?? NaN);
+            const proteins = Number(nutriments.proteins_100g ?? nutriments.proteins ?? NaN);
+
+            const nutriscoreGrade = String(offProduct.nutriscore_grade || '').toLowerCase();
+            const gradeToScore = { a: 88, b: 76, c: 62, d: 44, e: 28 };
+            let score = gradeToScore[nutriscoreGrade] ?? 72;
+
+            if (!nutriscoreGrade) {
+                if (Number.isFinite(sugars) && sugars > 15) score -= 18;
+                else if (Number.isFinite(sugars) && sugars <= 5) score += 8;
+
+                if (Number.isFinite(salt) && salt > 1.5) score -= 15;
+                if (Number.isFinite(satFat) && satFat > 5) score -= 12;
+                if (Number.isFinite(fiber) && fiber >= 3) score += 6;
+                if (Number.isFinite(proteins) && proteins >= 8) score += 6;
+            }
+
+            score = Math.max(5, Math.min(98, Math.round(score)));
+
+            const seals = [];
+            if (Number.isFinite(sugars) && sugars > 10) seals.push('EXCESO AZÚCARES');
+            if (Number.isFinite(salt) && salt > 1.2) seals.push('EXCESO SODIO');
+            if (Number.isFinite(satFat) && satFat > 4) seals.push('EXCESO GRASAS SATURADAS');
+
+            const harmful = [];
+            if (Number.isFinite(sugars) && sugars > 5) {
+                harmful.push({ name: `Azúcares (${sugars.toFixed(1)}g/100g)`, damage: 'Conviene moderar su consumo diario.' });
+            }
+            if (Number.isFinite(salt) && salt > 0.8) {
+                harmful.push({ name: `Sal (${salt.toFixed(2)}g/100g)`, damage: 'Vigilar si buscas controlar el sodio.' });
+            }
+            if (Number.isFinite(satFat) && satFat > 3) {
+                harmful.push({ name: `Grasas saturadas (${satFat.toFixed(1)}g/100g)`, damage: 'Aporte calórico denso por porción.' });
+            }
+            if (harmful.length === 0) {
+                harmful.push({ name: 'Sin alertas críticas detectadas', damage: 'Datos básicos obtenidos desde Open Food Facts.' });
+            }
+
+            const benefits = [];
+            if (Number.isFinite(proteins) && proteins >= 6) {
+                benefits.push({ text: `Buen aporte proteico: ${proteins.toFixed(1)}g por cada 100g.` });
+            }
+            if (Number.isFinite(fiber) && fiber >= 3) {
+                benefits.push({ text: `Contiene fibra (${fiber.toFixed(1)}g por cada 100g) que apoya la saciedad.` });
+            }
+            if (Number.isFinite(sugars) && sugars <= 5) {
+                benefits.push({ text: `Bajo contenido de azúcares (${sugars.toFixed(1)}g por cada 100g).` });
+            }
+            if (benefits.length === 0) {
+                benefits.push({ text: 'Consulta rápida sin necesidad de fotografía ni etiqueta legible.' });
+            }
+
+            const rawCategories = String(offProduct.categories || '').split(',').map(c => c.trim()).filter(Boolean);
+            const category = rawCategories[rawCategories.length - 1] || offProduct.categories_old || 'Producto Empacado';
+            const imageUrl = offProduct.image_front_small_url || offProduct.image_url || null;
+
+            return {
+                product_name: fullName,
+                category,
+                score,
+                seals,
+                harmful,
+                benefits,
+                image_url: imageUrl,
+                summary: `Resultado rápido vía Open Food Facts para "${searchTerm}". Puntuación estimada: ${score}/100.`
+            };
+        }
+
+        async function runQuickProductSearch(overrideQuery = null) {
+            const input = document.getElementById('quick-search-input');
+            const query = String(overrideQuery ?? (input ? input.value : '')).trim();
+
+            if (!query) {
+                showToast("Escribe el nombre de un producto o su código de barras.", "warning");
+                if (input) input.focus();
+                return;
+            }
+
+            const btn = document.getElementById('quick-search-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '...';
+            }
+
+            startScanLoading(null);
+            document.getElementById('result-box').classList.add('hidden');
+
+            try {
+                const { product } = await fetchFromOpenFoodFacts(query);
+                const analysisObj = buildNutriScanAnalysisFromOFF(product, query);
+                renderAnalysis(analysisObj, analysisObj.image_url);
+                showToast(`Resultado encontrado en Open Food Facts: ${analysisObj.product_name}`, "success");
+            } catch (err) {
+                showToast(err.message || "No se pudo completar la búsqueda.", "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Buscar';
+                }
+                stopScanLoading();
             }
         }
 
