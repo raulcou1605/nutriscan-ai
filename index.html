@@ -252,34 +252,48 @@
             </div>
 
             <!-- SECCIÓN DE HISTORIAL PRO -->
-            <div id="history-section" class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 hidden">
-                <div class="flex justify-between items-center mb-3">
-                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                        📜 Historial de Escaneos PRO <span class="text-[10px] text-slate-400 font-normal">(Toca para ver detalles)</span>
-                    </h3>
-                    <button onclick="loadScanHistory()" class="text-xs text-emerald-600 font-semibold hover:underline">Actualizar</button>
+            <div id="history-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hidden">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="toggleCollapsibleSection('history-body', 'history-toggle-icon', this)"
+                            aria-expanded="false" aria-controls="history-body"
+                            class="flex-1 flex items-center justify-between gap-2 text-left">
+                        <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            📜 Historial de Escaneos PRO <span class="text-[10px] text-slate-400 font-normal">(Toca para ver detalles)</span>
+                        </span>
+                        <span id="history-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                    </button>
+                    <button type="button" onclick="loadScanHistory()" class="text-xs text-emerald-600 font-semibold hover:underline shrink-0">Actualizar</button>
                 </div>
-                <div id="history-list" class="space-y-2 max-h-60 overflow-y-auto text-xs text-slate-600">
-                    <!-- Los elementos se cargarán dinámicamente aquí -->
+                <div id="history-body" class="hidden pt-3 mt-3 border-t border-slate-100">
+                    <div id="history-list" class="space-y-2 max-h-60 overflow-y-auto text-xs text-slate-600">
+                        <!-- Los elementos se cargarán dinámicamente aquí -->
+                    </div>
                 </div>
             </div>
 
             <!-- SECCIÓN DE DIARIO DE CONSUMO Y REPORTE (PRO) -->
-            <div id="daily-log-section" class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4 hidden">
-                <div class="flex justify-between items-center mb-3">
-                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                        🍎 Mi Diario de Consumo de Hoy
-                    </h3>
-                    <button onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline">Reiniciar Día</button>
+            <div id="daily-log-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mt-4 hidden">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="toggleCollapsibleSection('daily-log-body', 'daily-log-toggle-icon', this)"
+                            aria-expanded="false" aria-controls="daily-log-body"
+                            class="flex-1 flex items-center justify-between gap-2 text-left">
+                        <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            🍎 Mi Diario de Consumo de Hoy
+                        </span>
+                        <span id="daily-log-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                    </button>
+                    <button type="button" onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline shrink-0">Reiniciar Día</button>
                 </div>
 
-                <div id="daily-items-list" class="space-y-2 max-h-48 overflow-y-auto text-xs text-slate-600 mb-4">
-                    <!-- Se cargan dinámicamente -->
-                </div>
+                <div id="daily-log-body" class="hidden pt-3 mt-3 border-t border-slate-100">
+                    <div id="daily-items-list" class="space-y-2 max-h-48 overflow-y-auto text-xs text-slate-600 mb-4">
+                        <!-- Se cargan dinámicamente -->
+                    </div>
 
-                <button onclick="generateDailyReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
-                    📊 Generar Reporte y Recomendaciones en PDF
-                </button>
+                    <button type="button" onclick="generateDailyReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
+                        📊 Generar Reporte y Recomendaciones en PDF
+                    </button>
+                </div>
             </div>
             <!-- SECCIÓN DE MI CUENTA (CORREO, CAMBIAR CONTRASEÑA Y ELIMINAR CUENTA) -->
             <div id="account-settings-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-left">
@@ -1237,10 +1251,9 @@
         // ==========================================
         // MI CUENTA: VER CORREO, CONTRASEÑA Y ELIMINAR
         // ==========================================
-        function toggleAccountSection() {
-            const bodyEl = document.getElementById('account-settings-body');
-            const iconEl = document.getElementById('account-toggle-icon');
-            const btnEl = document.querySelector('[aria-controls="account-settings-body"]');
+        function toggleCollapsibleSection(bodyId, iconId, btnEl) {
+            const bodyEl = document.getElementById(bodyId);
+            const iconEl = document.getElementById(iconId);
             if (!bodyEl) return;
 
             const isHidden = bodyEl.classList.contains('hidden');
@@ -1253,6 +1266,11 @@
                 if (iconEl) iconEl.style.transform = 'rotate(0deg)';
                 if (btnEl) btnEl.setAttribute('aria-expanded', 'false');
             }
+        }
+
+        function toggleAccountSection() {
+            const btnEl = document.querySelector('[aria-controls="account-settings-body"]');
+            toggleCollapsibleSection('account-settings-body', 'account-toggle-icon', btnEl);
         }
 
         function updateAccountInfoUI() {
