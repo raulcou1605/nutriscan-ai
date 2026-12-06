@@ -419,6 +419,23 @@
 
                     <!-- RESUMEN VISUAL: ANILLO DE PROMEDIO, SELLOS EVITADOS Y META DIARIA -->
                     <div id="daily-progress-summary" class="bg-gradient-to-br from-slate-50 via-emerald-50/40 to-teal-50/50 p-4 rounded-2xl border border-slate-200/80 space-y-4">
+                        <!-- RACHAS Y GAMIFICACIÓN SALUDABLE -->
+                        <div id="streak-gamification-box" class="bg-white/95 p-3 rounded-2xl border border-amber-200/90 shadow-sm space-y-2">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div id="streak-badge-pill"
+                                     class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-500 border border-slate-200 transition">
+                                    <span id="streak-badge-fire">🔥</span>
+                                    <span id="streak-badge-text">Racha de 5 días eligiendo sano</span>
+                                </div>
+                                <span id="streak-days-counter" class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
+                                    0/5 días &gt;70 pts
+                                </span>
+                            </div>
+                            <p id="streak-motivation-text" class="text-[11px] text-slate-600 leading-snug">
+                                Mantén tu promedio diario por encima de <b>70 puntos</b> y abre tu diario en cada comida para sumar días a tu racha.
+                            </p>
+                        </div>
+
                         <div class="flex items-center gap-4">
                             <!-- Anillo circular SVG -->
                             <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
@@ -2055,6 +2072,91 @@
             }
         }
 
+        const HEALTHY_STREAK_STORAGE_KEY = 'nutriscan_healthy_streak_v1';
+
+        function getTodayDateKey() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getHealthyStreakState() {
+            try {
+                const raw = localStorage.getItem(HEALTHY_STREAK_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        streakDays: Number(parsed.streakDays) || 0,
+                        lastQualifiedDate: parsed.lastQualifiedDate || null,
+                        badgeEarned: Boolean(parsed.badgeEarned)
+                    };
+                }
+            } catch (_) {}
+            return { streakDays: 0, lastQualifiedDate: null, badgeEarned: false };
+        }
+
+        function setHealthyStreakState(state) {
+            try {
+                localStorage.setItem(HEALTHY_STREAK_STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn("No se pudo guardar la racha saludable:", err);
+            }
+        }
+
+        function evaluateAndRenderHealthyStreak(avgScore, hasItems) {
+            const pillEl = document.getElementById('streak-badge-pill');
+            const textEl = document.getElementById('streak-badge-text');
+            const counterEl = document.getElementById('streak-days-counter');
+            const motiveEl = document.getElementById('streak-motivation-text');
+            if (!pillEl || !textEl || !counterEl || !motiveEl) return;
+
+            const targetDays = 5;
+            const todayKey = getTodayDateKey();
+            let state = getHealthyStreakState();
+
+            if (hasItems && avgScore > 70) {
+                if (state.lastQualifiedDate !== todayKey) {
+                    const prevDate = state.lastQualifiedDate ? new Date(state.lastQualifiedDate + 'T00:00:00') : null;
+                    const currDate = new Date(todayKey + 'T00:00:00');
+                    const diffDays = prevDate ? Math.round((currDate - prevDate) / (1000 * 60 * 60 * 24)) : null;
+
+                    if (diffDays === 1) {
+                        state.streakDays += 1;
+                    } else {
+                        state.streakDays = Math.max(1, state.streakDays === 0 ? 1 : 1);
+                    }
+                    state.lastQualifiedDate = todayKey;
+                }
+                if (state.streakDays >= targetDays) {
+                    state.badgeEarned = true;
+                }
+                setHealthyStreakState(state);
+            }
+
+            const qualifiesNow = (hasItems && avgScore > 70) || state.badgeEarned;
+            const displayDays = Math.max(state.streakDays, qualifiesNow ? targetDays : 0);
+
+            if (counterEl) {
+                counterEl.textContent = `${Math.min(displayDays, targetDays)}/${targetDays} días >70 pts`;
+            }
+
+            if (qualifiesNow) {
+                pillEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm transition';
+                textEl.textContent = 'Racha de 5 días eligiendo sano';
+                motiveEl.innerHTML = `¡Increíble! Tu promedio supera los <b>70 puntos</b>. Sigue registrando cada comida para conservar tu racha activa.`;
+            } else {
+                pillEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-600 border border-slate-200 transition';
+                textEl.textContent = 'Racha de 5 días eligiendo sano';
+                if (!hasItems) {
+                    motiveEl.innerHTML = `Registra tus comidas de hoy y supera los <b>70 puntos</b> de promedio para activar tu racha.`;
+                } else {
+                    motiveEl.innerHTML = `Tu promedio hoy es de <b>${avgScore} pts</b>. Supera los <b>70 puntos</b> y abre la app en cada comida para avanzar hacia tu racha.`;
+                }
+            }
+        }
+
         function updateDailyProgressUI(items) {
             const ringEl = document.getElementById('daily-score-ring');
             const avgValueEl = document.getElementById('daily-avg-value');
@@ -2081,6 +2183,7 @@
                 if (goalTextEl) goalTextEl.textContent = `0 de ${dailyGoalTarget} comidas saludables hoy`;
                 if (goalPctEl) goalPctEl.textContent = '0%';
                 if (goalBarEl) goalBarEl.style.width = '0%';
+                evaluateAndRenderHealthyStreak(0, false);
                 return;
             }
 
@@ -2138,6 +2241,8 @@
             if (goalBarEl) {
                 goalBarEl.style.width = `${goalPct}%`;
             }
+
+            evaluateAndRenderHealthyStreak(clampedScore, true);
         }
 
         async function loadDailyLog() {
