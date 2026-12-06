@@ -1606,6 +1606,16 @@
             }
         }
 
+        function escapeRegex(str) {
+            return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function containsTermWord(haystackNorm, needleNorm) {
+            if (!haystackNorm || !needleNorm) return false;
+            const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(needleNorm)}([^a-z0-9]|$)`, 'i');
+            return pattern.test(haystackNorm);
+        }
+
         function evaluateCriticalAllergens(analysisObj) {
             const rawNotes = (userHealthProfile && userHealthProfile.notes) ? String(userHealthProfile.notes) : '';
             const blockedTerms = rawNotes
@@ -1625,32 +1635,63 @@
                 return;
             }
 
+            // Evaluar SOLO sobre ingredientes reportados en "harmful", sellos o descripción explícita,
+            // evitando falsos positivos por coincidencia parcial o menciones de ausencia/negación.
+            const harmfulItems = Array.isArray(analysisObj.harmful) ? analysisObj.harmful : [];
+            const nonEmptyHarmful = harmfulItems.filter(h => {
+                const n = normalizeSearchText(h?.name || '');
+                const d = normalizeSearchText(h?.damage || '');
+                return n && !n.includes('sin alertas criticas') && !d.includes('datos basicos obtenidos desde open food facts');
+            });
+
             const textParts = [
-                analysisObj.product_name || analysisObj.name || '',
-                analysisObj.category || '',
                 analysisObj.summary || '',
                 ...(Array.isArray(analysisObj.seals) ? analysisObj.seals : []),
-                ...(Array.isArray(analysisObj.harmful)
-                    ? analysisObj.harmful.map(h => `${h.name || ''} ${h.damage || ''}`)
-                    : []),
-                ...(Array.isArray(analysisObj.benefits)
-                    ? analysisObj.benefits.map(b => b.text || '')
-                    : [])
+                ...nonEmptyHarmful.map(h => `${h.name || ''} ${h.damage || ''}`)
             ];
-            const searchableText = textParts.join(' ').toLowerCase();
+            const searchableText = normalizeSearchText(textParts.join(' '));
 
             const matches = [];
             blockedTerms.forEach(term => {
-                const norm = term.toLowerCase();
-                // Coincidencia directa o variantes comunes (ej. cacahuate / cacahuates, lactosa / lácteos / leche)
-                const variants = [norm];
-                if (norm.includes('cacahu')) variants.push('cacahuate', 'cacahuates', 'maní', 'mani');
-                if (norm.includes('lactos')) variants.push('lactosa', 'lácteo', 'lacteo', 'lácteos', 'lacteos', 'leche');
-                if (norm.includes('gluten')) variants.push('gluten', 'trigo', 'cebada', 'centeno');
+                const normTerm = normalizeSearchText(term);
+                if (!normTerm) return;
 
-                const isHit = variants.some(v => v && searchableText.includes(v));
-                if (isHit) {
-                    const mentionsTraces = searchableText.includes('traza') || searchableText.includes('puede contener') || searchableText.includes('contaminación cruzada') || searchableText.includes('contaminacion cruzada');
+                const variants = [normTerm];
+                if (normTerm.includes('harin') || normTerm.includes('trigo') || normTerm.includes('gluten')) {
+                    variants.push('harina', 'harinas', 'trigo', 'gluten', 'cebada', 'centeno');
+                }
+                if (normTerm.includes('cacahu') || normTerm.includes('mani')) {
+                    variants.push('cacahuate', 'cacahuates', 'mani', 'manies');
+                }
+                if (normTerm.includes('lactos') || normTerm.includes('leche') || normTerm.includes('lacte')) {
+                    variants.push('lactosa', 'lacteo', 'lacteos', 'leche');
+                }
+
+                const matchedVariant = variants.find(v => containsTermWord(searchableText, v));
+                if (matchedVariant) {
+                    // Verificar que la oración/frase no diga explícitamente que NO contiene o está libre de ese término
+                    const clauses = searchableText.split(/[.;!\n]+/);
+                    const relevantClauses = clauses.filter(cl => variants.some(v => containsTermWord(cl, v)));
+                    const explicitAbsence = relevantClauses.some(cl =>
+                        containsTermWord(cl, 'sin') ||
+                        containsTermWord(cl, 'no contiene') ||
+                        containsTermWord(cl, 'libre de') ||
+                        containsTermWord(cl, 'ausencia') ||
+                        containsTermWord(cl, 'no se detectan') ||
+                        containsTermWord(cl, 'no tiene')
+                    );
+
+                    if (explicitAbsence) {
+                        return;
+                    }
+
+                    const mentionsTraces = relevantClauses.some(cl =>
+                        containsTermWord(cl, 'traza') ||
+                        containsTermWord(cl, 'trazas') ||
+                        cl.includes('puede contener') ||
+                        cl.includes('contaminacion cruzada')
+                    );
+
                     matches.push({
                         term,
                         traceHint: mentionsTraces
@@ -3126,6 +3167,15 @@
             const rawCategories = String(offProduct.categories || '').split(',').map(c => c.trim()).filter(Boolean);
             const category = rawCategories[rawCategories.length - 1] || offProduct.categories_old || 'Producto Empacado';
             const imageUrl = offProduct.image_front_small_url || offProduct.image_url || null;
+            const offIngredientsText = String(
+                offProduct.ingredients_text_es ||
+                offProduct.ingredients_text ||
+                offProduct.ingredients_text_en ||
+                ''
+            ).trim();
+            const offAllergensTags = Array.isArray(offProduct.allergens_tags)
+                ? offProduct.allergens_tags.map(t => String(t).replace(/^[a-z]{2}:/i, '').replace(/-/g, ' ')).filter(Boolean).join(', ')
+                : '';
 
             // 1. Priorizar coherencia con el historial real de escaneo por foto IA del usuario
             const historyMatch = findMatchingHistoryScore(fullName, category);
@@ -3209,7 +3259,7 @@
                 benefits,
                 image_url: imageUrl,
                 summary: summaryText,
-                offContext: `Producto: ${fullName}. Categoría: ${category}. Azúcares/100g: ${sugars}. Sal/100g: ${salt}. Grasas sat/100g: ${satFat}.`
+                offContext: `Producto: ${fullName}. Categoría: ${category}. Ingredientes declarados en Open Food Facts: ${offIngredientsText || 'No disponibles en catálogo'}. Alérgenos declarados en Open Food Facts: ${offAllergensTags || 'No declarados'}. Azúcares/100g: ${sugars}. Sal/100g: ${salt}. Grasas sat/100g: ${satFat}.`
             };
         }
 
