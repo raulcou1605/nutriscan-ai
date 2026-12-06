@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
             profile = newProfile;
         }
 
-        const { imageBase64, mimeType, healthProfile, scanMode } = req.body;
+        const { imageBase64, mimeType, healthProfile, scanMode, dishName } = req.body;
         if (!imageBase64) {
             return res.status(400).json({ error: 'No se proporcionó ninguna imagen.' });
         }
@@ -85,7 +85,11 @@ module.exports = async function handler(req, res) {
 
         let analysisGoalText = "";
         if (scanMode === 'dish') {
-            analysisGoalText = `Analiza este plato de comida preparado o menú de restaurante. Estima visualmente las porciones, calorías aproximadas y distribución de macronutrientes.`;
+            const cleanDishName = typeof dishName === 'string' ? dishName.trim() : '';
+            const dishHint = cleanDishName
+                ? ` El usuario indica que el platillo es: "${cleanDishName}". Usa este nombre como referencia principal para identificar los ingredientes tradicionales, preparación típica y valores nutricionales reales, complementándolo con lo que se observa en la imagen (porción, acompañamientos, salsas o cobertura).`
+                : '';
+            analysisGoalText = `Analiza este plato de comida preparado o menú de restaurante.${dishHint} Estima visualmente las porciones, calorías aproximadas y distribución de macronutrientes.`;
         } else {
             analysisGoalText = `Analiza esta etiqueta o producto alimenticio empacado.`;
         }
