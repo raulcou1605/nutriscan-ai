@@ -16,6 +16,24 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Librería para exportar reportes a PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @keyframes scanBeamMove {
+            0% {
+                top: 0%;
+                opacity: 0.4;
+            }
+            50% {
+                opacity: 1;
+            }
+            100% {
+                top: calc(100% - 4px);
+                opacity: 0.4;
+            }
+        }
+        .scan-laser-beam {
+            animation: scanBeamMove 2.2s ease-in-out infinite;
+        }
+    </style>
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col items-center justify-between">
 
@@ -238,8 +256,50 @@
                     <p id="vs-summary" class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
                 </div>
 
-                <div id="loading" class="hidden text-center text-emerald-600 font-medium text-sm animate-pulse bg-white p-4 rounded-2xl shadow-sm border border-emerald-100">
-                    Analizando producto con IA...
+                <div id="loading" class="hidden w-full bg-white p-5 rounded-3xl shadow-xl border border-emerald-100 space-y-4 text-left">
+                    <!-- Vista previa con haz de escaneo verde animado -->
+                    <div id="scan-skeleton-preview-wrap" class="relative w-full h-48 bg-slate-900 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center">
+                        <img id="scan-skeleton-img" src="" alt="Escaneando imagen" class="w-full h-full object-cover opacity-80">
+                        <div class="absolute inset-0 bg-gradient-to-b from-emerald-950/35 via-transparent to-emerald-950/45 pointer-events-none"></div>
+                        <div class="scan-laser-beam absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_16px_4px_rgba(16,185,129,0.85)] pointer-events-none"></div>
+                        <div class="absolute top-2.5 left-2.5 bg-slate-950/75 backdrop-blur-sm text-emerald-300 text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                            <span>ESCANEO IA ACTIVO</span>
+                        </div>
+                    </div>
+
+                    <!-- Estado progresivo por pasos -->
+                    <div class="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="scan-step-message" class="text-xs font-bold text-emerald-900">Leyendo etiqueta...</span>
+                            <span id="scan-step-indicator" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Paso 1 de 3</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <div id="step-bar-1" class="h-1.5 rounded-full bg-emerald-500 transition-all duration-300"></div>
+                            <div id="step-bar-2" class="h-1.5 rounded-full bg-emerald-200 transition-all duration-300"></div>
+                            <div id="step-bar-3" class="h-1.5 rounded-full bg-emerald-200 transition-all duration-300"></div>
+                        </div>
+                    </div>
+
+                    <!-- Esqueletos de carga (Skeleton Loaders) -->
+                    <div class="animate-pulse space-y-3 pt-1" aria-hidden="true">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-2 flex-1">
+                                <div class="h-3 w-24 bg-slate-200 rounded-full"></div>
+                                <div class="h-5 w-3/4 bg-slate-200 rounded-lg"></div>
+                            </div>
+                            <div class="h-8 w-16 bg-emerald-100 rounded-xl shrink-0"></div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-5 w-20 bg-rose-100 rounded-md"></div>
+                            <div class="h-5 w-24 bg-amber-100 rounded-md"></div>
+                        </div>
+                        <div class="space-y-2 pt-1">
+                            <div class="h-3 w-full bg-slate-200 rounded"></div>
+                            <div class="h-3 w-5/6 bg-slate-200 rounded"></div>
+                            <div class="h-3 w-2/3 bg-slate-200 rounded"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- RESULTADOS DETALLADOS CON IMAGEN -->
@@ -955,10 +1015,75 @@
             }
         }
 
+        let scanStepInterval = null;
+
+        function setScanStepUI(stepIndex) {
+            const steps = [
+                'Leyendo etiqueta...',
+                'Evaluando ingredientes...',
+                'Verificando tu perfil de salud...'
+            ];
+            const idx = Math.max(0, Math.min(steps.length - 1, stepIndex));
+            const msgEl = document.getElementById('scan-step-message');
+            const indEl = document.getElementById('scan-step-indicator');
+            if (msgEl) msgEl.textContent = steps[idx];
+            if (indEl) indEl.textContent = `Paso ${idx + 1} de ${steps.length}`;
+
+            for (let i = 1; i <= 3; i++) {
+                const bar = document.getElementById(`step-bar-${i}`);
+                if (bar) {
+                    bar.className = i <= idx + 1
+                        ? 'h-1.5 rounded-full bg-emerald-500 transition-all duration-300'
+                        : 'h-1.5 rounded-full bg-emerald-200 transition-all duration-300';
+                }
+            }
+        }
+
+        function startScanLoading(previewDataUrl = null) {
+            const loadingEl = document.getElementById('loading');
+            const previewWrap = document.getElementById('scan-skeleton-preview-wrap');
+            const previewImg = document.getElementById('scan-skeleton-img');
+
+            if (previewImg) {
+                if (previewDataUrl) {
+                    previewImg.src = previewDataUrl;
+                    if (previewWrap) previewWrap.classList.remove('hidden');
+                } else {
+                    previewImg.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200'%3E%3Crect width='400' height='200' fill='%23064e3b'/%3E%3Ctext x='50%25' y='52%25' fill='%23a7f3d0' font-size='18' font-family='sans-serif' text-anchor='middle'%3EAnalizando nutrici%C3%B3n con IA...%3C/text%3E%3C/svg%3E";
+                    if (previewWrap) previewWrap.classList.remove('hidden');
+                }
+            }
+
+            if (scanStepInterval) {
+                clearInterval(scanStepInterval);
+                scanStepInterval = null;
+            }
+
+            let currentStep = 0;
+            setScanStepUI(currentStep);
+            if (loadingEl) loadingEl.classList.remove('hidden');
+
+            scanStepInterval = setInterval(() => {
+                if (currentStep < 2) {
+                    currentStep += 1;
+                    setScanStepUI(currentStep);
+                }
+            }, 1300);
+        }
+
+        function stopScanLoading() {
+            if (scanStepInterval) {
+                clearInterval(scanStepInterval);
+                scanStepInterval = null;
+            }
+            const loadingEl = document.getElementById('loading');
+            if (loadingEl) loadingEl.classList.add('hidden');
+        }
+
         async function runVersusComparison() {
             if (!imageVersus1 || !imageVersus2) return;
 
-            document.getElementById('loading').classList.remove('hidden');
+            startScanLoading(imageVersus1 ? `data:${imageVersus1.mime};base64,${imageVersus1.base64}` : null);
             document.getElementById('versus-result-box').classList.add('hidden');
 
             const session = (await supabaseClient.auth.getSession()).data.session;
@@ -1001,7 +1126,7 @@
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
-                document.getElementById('loading').classList.add('hidden');
+                stopScanLoading();
             }
         }
 
@@ -1058,7 +1183,7 @@
         }
 
         async function executeImageAnalysis(compressed, dishName = '') {
-            document.getElementById('loading').classList.remove('hidden');
+            startScanLoading(compressed.dataUrl);
             document.getElementById('result-box').classList.add('hidden');
             document.getElementById('res-img').src = compressed.dataUrl;
 
@@ -1104,7 +1229,7 @@
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
-                document.getElementById('loading').classList.add('hidden');
+                stopScanLoading();
             }
         }
 
@@ -1532,7 +1657,7 @@
             const session = (await supabaseClient.auth.getSession()).data.session;
             if (!session) return;
 
-            document.getElementById('loading').classList.remove('hidden');
+            startScanLoading(null);
 
             try {
                 const response = await fetch('/api/generate-report', {
@@ -1569,7 +1694,7 @@
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
-                document.getElementById('loading').classList.add('hidden');
+                stopScanLoading();
             }
         }
 
