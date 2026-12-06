@@ -32,13 +32,33 @@ module.exports = async function handler(req, res) {
             .eq('id', user.id)
             .single();
 
-        if (!profile || !profile.stripe_customer_id) {
-            return res.status(400).json({ error: 'No se encontró un registro de pago asociado a este usuario.' });
+        let customerId = profile && profile.stripe_customer_id ? profile.stripe_customer_id : null;
+
+        // Si no está guardado aún en el perfil, buscar en Stripe por el correo del usuario autenticado
+        if (!customerId && user.email) {
+            const customers = await stripe.customers.list({
+                email: user.email,
+                limit: 1
+            });
+
+            if (customers.data && customers.data.length > 0) {
+                customerId = customers.data[0].id;
+
+                // Intentar guardar el customer_id en profiles para futuras visitas
+                await supabase
+                    .from('profiles')
+                    .update({ stripe_customer_id: customerId })
+                    .eq('id', user.id);
+            }
+        }
+
+        if (!customerId) {
+            return res.status(400).json({ error: 'No se encontró un registro de pago asociado a este usuario. Si es una cuenta de prueba sin pago en Stripe, no tiene suscripción que gestionar.' });
         }
 
         // Crear la sesión del Portal de Stripe
         const session = await stripe.billingPortal.sessions.create({
-            customer: profile.stripe_customer_id,
+            customer: customerId,
             return_url: `${req.headers.origin}/?pro=success`,
         });
 
