@@ -469,7 +469,12 @@
                     </button>
                 </div>
 
-                <!-- LISTA DEL SÚPER INTELIGENTE: MI DESPENSA SEGURA (>80/100 POR PASILLO) -->
+            </div>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA NUEVA: MI DESPENSA SEGURA          -->
+            <!-- ========================================== -->
+            <div id="tab-view-pantry" class="tab-view hidden space-y-4">
                 <div id="smart-grocery-section" class="w-full bg-white p-5 rounded-3xl shadow-sm border border-emerald-200/80 space-y-4 text-left">
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -710,37 +715,45 @@
         <!-- ========================================== -->
         <nav aria-label="Navegación principal"
              class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-            <div class="max-w-md mx-auto grid grid-cols-4 h-16 px-2">
+            <div class="max-w-md mx-auto grid grid-cols-5 h-16 px-1">
                 <button type="button" id="nav-tab-scan" onclick="switchAppTab('scan')"
                         class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-emerald-600 font-bold transition">
-                    <span class="w-9 h-7 rounded-full bg-emerald-50 flex items-center justify-center transition nav-icon-pill">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span class="w-8 h-7 rounded-full bg-emerald-50 flex items-center justify-center transition nav-icon-pill">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </span>
-                    <span class="text-[11px] leading-none">Escanear</span>
+                    <span class="text-[10px] leading-none truncate max-w-full">Escanear</span>
                 </button>
 
                 <button type="button" id="nav-tab-diary" onclick="switchAppTab('diary')"
                         class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
-                    <span class="w-9 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                    <span class="w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
                     </span>
-                    <span class="text-[11px] leading-none">Diario</span>
+                    <span class="text-[10px] leading-none truncate max-w-full">Diario</span>
+                </button>
+
+                <button type="button" id="nav-tab-pantry" onclick="switchAppTab('pantry')"
+                        class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
+                    <span class="w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    </span>
+                    <span class="text-[10px] leading-none truncate max-w-full">Despensa</span>
                 </button>
 
                 <button type="button" id="nav-tab-history" onclick="switchAppTab('history')"
                         class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
-                    <span class="w-9 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span class="w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </span>
-                    <span class="text-[11px] leading-none">Historial</span>
+                    <span class="text-[10px] leading-none truncate max-w-full">Historial</span>
                 </button>
 
                 <button type="button" id="nav-tab-profile" onclick="switchAppTab('profile')"
                         class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
-                    <span class="w-9 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    <span class="w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                     </span>
-                    <span class="text-[11px] leading-none">Perfil</span>
+                    <span class="text-[10px] leading-none truncate max-w-full">Perfil</span>
                 </button>
             </div>
         </nav>
@@ -1959,7 +1972,7 @@
         }
 
         function switchAppTab(tabName) {
-            const tabs = ['scan', 'diary', 'history', 'profile'];
+            const tabs = ['scan', 'diary', 'pantry', 'history', 'profile'];
             tabs.forEach(t => {
                 const viewEl = document.getElementById(`tab-view-${t}`);
                 const btnEl = document.getElementById(`nav-tab-${t}`);
@@ -1974,16 +1987,17 @@
                     const pill = btnEl.querySelector('.nav-icon-pill');
                     if (t === tabName) {
                         btnEl.className = 'nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-emerald-600 font-bold transition';
-                        if (pill) pill.className = 'w-9 h-7 rounded-full bg-emerald-50 flex items-center justify-center transition nav-icon-pill';
+                        if (pill) pill.className = 'w-8 h-7 rounded-full bg-emerald-50 flex items-center justify-center transition nav-icon-pill';
                     } else {
                         btnEl.className = 'nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition';
-                        if (pill) pill.className = 'w-9 h-7 rounded-full flex items-center justify-center transition nav-icon-pill';
+                        if (pill) pill.className = 'w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill';
                     }
                 }
             });
 
-            if (tabName === 'diary') {
+            if (tabName === 'pantry') {
                 renderSmartGroceryList();
+            } else if (tabName === 'diary') {
                 if (window.isUserPro) loadDailyLog();
             } else if (tabName === 'history' && window.isUserPro) {
                 loadScanHistory();
