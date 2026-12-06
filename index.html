@@ -820,9 +820,13 @@
                 </button>
 
                 <button type="button" id="nav-tab-diary" onclick="switchAppTab('diary')"
-                        class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
-                    <span class="w-8 h-7 rounded-full flex items-center justify-center transition nav-icon-pill">
+                        class="nav-tab-btn relative flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-600 font-medium">
+                    <span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:28px;border-radius:9999px;" class="nav-icon-pill">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                        <span id="diary-nav-badge"
+                              style="position:absolute;top:-5px;right:-11px;height:15px;padding:0 4px;border-radius:9999px;background:#059669;color:#ffffff;font-size:8.5px;font-weight:800;line-height:1;display:none;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 0 0 2px #ffffff;pointer-events:none;z-index:20;">
+                            --/100
+                        </span>
                     </span>
                     <span class="text-[10px] leading-none truncate max-w-full">Diario</span>
                 </button>
@@ -2199,6 +2203,9 @@
                 renderSmartGroceryList();
             } else if (tabName === 'diary') {
                 if (window.isUserPro) loadDailyLog();
+            }
+            if (currentUser && window.isUserPro) {
+                loadDailyLog();
             } else if (tabName === 'history' && window.isUserPro) {
                 loadScanHistory();
             }
@@ -2340,6 +2347,29 @@
             }
         }
 
+        function updateDiaryNavBadge(items) {
+            const badgeEl = document.getElementById('diary-nav-badge');
+            if (!badgeEl) return;
+
+            const validScores = Array.isArray(items)
+                ? items.map(i => Number(i.score)).filter(n => !Number.isNaN(n))
+                : [];
+
+            if (validScores.length === 0) {
+                badgeEl.textContent = '';
+                badgeEl.style.display = 'none';
+                return;
+            }
+
+            const avgScore = Math.max(0, Math.min(100, Math.round(
+                validScores.reduce((acc, v) => acc + v, 0) / validScores.length
+            )));
+
+            badgeEl.textContent = `${avgScore}/100`;
+            badgeEl.style.backgroundColor = avgScore >= 70 ? '#059669' : avgScore >= 40 ? '#d97706' : '#e11d48';
+            badgeEl.style.display = 'inline-flex';
+        }
+
         function updateDailyProgressUI(items) {
             const ringEl = document.getElementById('daily-score-ring');
             const avgValueEl = document.getElementById('daily-avg-value');
@@ -2355,6 +2385,8 @@
             ringEl.style.strokeDasharray = circumference.toFixed(1);
 
             const dailyGoalTarget = 4;
+
+            updateDiaryNavBadge(items);
 
             if (!items || items.length === 0) {
                 avgValueEl.textContent = '--';
