@@ -221,6 +221,17 @@
                             </button>
                         </div>
 
+                        <div class="flex items-center justify-between gap-2 pt-0.5">
+                            <label for="quick-search-country-filter" class="text-[11px] font-semibold text-slate-600 shrink-0">
+                                🌍 Región / País:
+                            </label>
+                            <select id="quick-search-country-filter" onchange="if((document.getElementById('quick-search-input')?.value||'').trim()) runQuickProductSearch();"
+                                    class="flex-1 text-[11px] font-semibold rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                                <option value="mexico" selected>🇲🇽 México (prioritario)</option>
+                                <option value="all">🌐 Todo el mundo (ES + Global)</option>
+                            </select>
+                        </div>
+
                         <div class="flex items-center gap-2">
                             <button type="button" id="barcode-scanner-btn" onclick="toggleBarcodeScanner()"
                                     class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-3 rounded-xl transition text-xs border border-slate-200 flex items-center justify-center gap-1.5">
@@ -231,6 +242,19 @@
                                     class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-2 rounded-xl border border-emerald-200/70 transition shrink-0">
                                 Probar ejemplo
                             </button>
+                        </div>
+
+                        <!-- Selector de múltiples resultados cuando hay coincidencia parcial o varias opciones -->
+                        <div id="quick-search-candidates-box" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span id="quick-search-candidates-title" class="text-[11px] font-extrabold text-slate-700">
+                                    Coincidencias encontradas:
+                                </span>
+                                <button type="button" onclick="closeQuickSearchCandidates()" class="text-[11px] text-slate-400 hover:text-slate-600">
+                                    ✕
+                                </button>
+                            </div>
+                            <div id="quick-search-candidates-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
                         </div>
 
                         <!-- Visor de cámara para código de barras -->
@@ -3055,9 +3079,159 @@
             barcodeScanRafId = requestAnimationFrame(() => scanBarcodeFrame(videoEl));
         }
 
+        let lastQuickSearchCandidates = [];
+        let lastQuickSearchQuery = '';
+
+        function getOFFProductDisplayName(product, fallback = 'Producto sin nombre') {
+            const base = String(
+                product?.product_name_es ||
+                product?.product_name ||
+                product?.generic_name_es ||
+                product?.generic_name ||
+                ''
+            ).trim();
+            const brand = product?.brands ? String(product.brands).split(',')[0].trim() : '';
+            if (!base) return brand || fallback;
+            if (brand && !base.toLowerCase().includes(brand.toLowerCase())) {
+                return `${base} (${brand})`;
+            }
+            return base;
+        }
+
+        function isMexicoOFFProduct(product) {
+            const countriesTags = Array.isArray(product?.countries_tags)
+                ? product.countries_tags.map(t => normalizeSearchText(t))
+                : [];
+            const countriesStr = normalizeSearchText(product?.countries || '');
+            const langStr = normalizeSearchText(product?.lang || '');
+            return (
+                countriesTags.some(t => t.includes('mexico') || t.includes('méxico')) ||
+                countriesStr.includes('mexico') ||
+                countriesStr.includes('méxico') ||
+                langStr === 'es'
+            );
+        }
+
+        function scoreOFFProductRelevance(product, queryText, regionMode = 'mexico') {
+            const qNorm = normalizeSearchText(queryText);
+            const tokens = qNorm.split(/[^a-z0-9]+/).filter(t => t.length >= 2);
+            const nameNorm = normalizeSearchText(
+                product.product_name_es || product.product_name || product.generic_name_es || product.generic_name || ''
+            );
+            const brandNorm = normalizeSearchText(product.brands || '');
+            const catNorm = normalizeSearchText(product.categories || '');
+            const combined = `${nameNorm} ${brandNorm} ${catNorm}`;
+
+            let score = 0;
+            if (qNorm && nameNorm.includes(qNorm)) score += 30;
+            tokens.forEach(tok => {
+                if (containsTermWord(nameNorm, tok)) score += 12;
+                else if (nameNorm.includes(tok)) score += 6;
+                if (containsTermWord(catNorm, tok)) score += 5;
+            });
+
+            const countriesTags = Array.isArray(product?.countries_tags)
+                ? product.countries_tags.map(t => normalizeSearchText(t))
+                : [];
+            const countriesStr = normalizeSearchText(product?.countries || '');
+            const isMx = countriesTags.some(t => t.includes('mexico') || t.includes('méxico')) ||
+                countriesStr.includes('mexico') ||
+                countriesStr.includes('méxico');
+            const isEsLang = normalizeSearchText(product?.lang || '') === 'es' || Boolean(product?.product_name_es);
+
+            if (regionMode === 'mexico') {
+                if (isMx) score += 18;
+                else if (isEsLang) score += 6;
+            } else {
+                if (isEsLang) score += 5;
+            }
+
+            // Penalizar si busca "huevo" y el resultado es queso / lácteo untable sin relación a huevo
+            const queryWantsEgg = tokens.some(t => t === 'huevo' || t === 'huevos');
+            const resultHasEgg = containsTermWord(combined, 'huevo') || containsTermWord(combined, 'huevos') || containsTermWord(combined, 'egg');
+            if (queryWantsEgg && !resultHasEgg) score -= 25;
+
+            return score;
+        }
+
+        function closeQuickSearchCandidates() {
+            const box = document.getElementById('quick-search-candidates-box');
+            if (box) box.classList.add('hidden');
+        }
+
+        function renderQuickSearchCandidates(candidates, queryText, selectedIndex = 0) {
+            const box = document.getElementById('quick-search-candidates-box');
+            const listEl = document.getElementById('quick-search-candidates-list');
+            const titleEl = document.getElementById('quick-search-candidates-title');
+            if (!box || !listEl) return;
+
+            if (!Array.isArray(candidates) || candidates.length <= 1) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            if (titleEl) {
+                titleEl.textContent = `Otras opciones para "${queryText}" (${candidates.length}):`;
+            }
+
+            listEl.innerHTML = candidates.slice(0, 6).map((cand, idx) => {
+                const p = cand.product;
+                const displayName = getOFFProductDisplayName(p, `Opción ${idx + 1}`)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const mxBadge = cand.isMx
+                    ? '<span class="text-[9px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">MX</span>'
+                    : '<span class="text-[9px] font-bold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full">GL</span>';
+                const isActive = idx === selectedIndex;
+
+                return `
+                    <button type="button" onclick="selectQuickSearchCandidate(${idx})"
+                            class="w-full text-left p-2 rounded-xl border text-[11px] flex items-center justify-between gap-2 transition ${isActive ? 'bg-emerald-50 border-emerald-300 font-bold text-emerald-950' : 'bg-white border-slate-200 hover:bg-emerald-50/50 text-slate-700 font-medium'}">
+                        <span class="truncate">${idx + 1}. ${displayName}</span>
+                        <span class="shrink-0">${mxBadge}</span>
+                    </button>
+                `;
+            }).join('');
+
+            box.classList.remove('hidden');
+        }
+
+        async function selectQuickSearchCandidate(index) {
+            const cand = lastQuickSearchCandidates[index];
+            if (!cand || !cand.product) return;
+
+            startScanLoading(null);
+            document.getElementById('result-box').classList.add('hidden');
+
+            try {
+                let analysisObj = buildNutriScanAnalysisFromOFF(cand.product, lastQuickSearchQuery || getOFFProductDisplayName(cand.product));
+                const aiAnalyzed = await analyzeOFFProductWithAI(
+                    cand.product,
+                    analysisObj.product_name,
+                    analysisObj.category,
+                    analysisObj.offContext
+                );
+                if (aiAnalyzed) {
+                    analysisObj = {
+                        ...analysisObj,
+                        ...aiAnalyzed,
+                        image_url: aiAnalyzed.image_url || analysisObj.image_url
+                    };
+                }
+                renderAnalysis(analysisObj, analysisObj.image_url);
+                renderQuickSearchCandidates(lastQuickSearchCandidates, lastQuickSearchQuery, index);
+                showToast(`Seleccionado: ${analysisObj.product_name}`, "success");
+            } catch (err) {
+                showToast(err.message || "No se pudo mostrar el producto seleccionado.", "error");
+            } finally {
+                stopScanLoading();
+            }
+        }
+
         async function fetchFromOpenFoodFacts(query) {
             const clean = String(query || '').trim();
             const isBarcode = /^[0-9]{6,14}$/.test(clean);
+            const regionSelect = document.getElementById('quick-search-country-filter');
+            const regionMode = regionSelect ? regionSelect.value : 'mexico';
 
             if (isBarcode) {
                 const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`);
@@ -3066,19 +3240,65 @@
                 if (data.status !== 1 || !data.product) {
                     throw new Error(`No se encontró el código ${clean} en Open Food Facts.`);
                 }
-                return { product: data.product, matchedBy: 'barcode', code: clean };
+                lastQuickSearchCandidates = [{ product: data.product, isMx: isMexicoOFFProduct(data.product), relevance: 100 }];
+                lastQuickSearchQuery = clean;
+                closeQuickSearchCandidates();
+                return { product: data.product, matchedBy: 'barcode', code: clean, candidates: lastQuickSearchCandidates };
             }
 
-            const searchUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=5`;
-            const res = await fetch(searchUrl);
-            if (!res.ok) throw new Error("No se pudo buscar en Open Food Facts.");
-            const data = await res.json();
-            const products = Array.isArray(data.products) ? data.products : [];
-            const best = products.find(p => p.product_name || p.product_name_es) || products[0];
-            if (!best) {
+            const baseParams = `search_terms=${encodeURIComponent(clean)}&search_simple=1&action=process&json=1&lc=es&page_size=15`;
+            const mxUrl = regionMode === 'mexico'
+                ? `https://world.openfoodfacts.org/cgi/search.pl?${baseParams}&tagtype_0=countries&tag_contains_0=contains&tag_0=mexico`
+                : null;
+            const globalUrl = `https://world.openfoodfacts.org/cgi/search.pl?${baseParams}`;
+
+            let rawProducts = [];
+            if (mxUrl) {
+                const mxRes = await fetch(mxUrl);
+                if (mxRes.ok) {
+                    const mxData = await mxRes.json();
+                    if (Array.isArray(mxData.products)) {
+                        rawProducts = rawProducts.concat(mxData.products);
+                    }
+                }
+            }
+
+            const globalRes = await fetch(globalUrl);
+            if (!globalRes.ok && rawProducts.length === 0) {
+                throw new Error("No se pudo buscar en Open Food Facts.");
+            }
+            if (globalRes.ok) {
+                const globalData = await globalRes.json();
+                if (Array.isArray(globalData.products)) {
+                    rawProducts = rawProducts.concat(globalData.products);
+                }
+            }
+
+            // Deduplicar por código o nombre normalizado
+            const seenKeys = new Set();
+            const uniqueCandidates = [];
+            for (const p of rawProducts) {
+                if (!p || !(p.product_name || p.product_name_es || p.generic_name)) continue;
+                const dedupKey = String(p.code || normalizeSearchText(getOFFProductDisplayName(p, ''))).trim();
+                if (!dedupKey || seenKeys.has(dedupKey)) continue;
+                seenKeys.add(dedupKey);
+                uniqueCandidates.push({
+                    product: p,
+                    isMx: isMexicoOFFProduct(p),
+                    relevance: scoreOFFProductRelevance(p, clean, regionMode)
+                });
+            }
+
+            if (uniqueCandidates.length === 0) {
                 throw new Error(`No se encontraron resultados para "${clean}" en Open Food Facts.`);
             }
-            return { product: best, matchedBy: 'text', code: best.code || '' };
+
+            uniqueCandidates.sort((a, b) => b.relevance - a.relevance);
+            lastQuickSearchCandidates = uniqueCandidates;
+            lastQuickSearchQuery = clean;
+
+            const best = uniqueCandidates[0].product;
+            return { product: best, matchedBy: 'text', code: best.code || '', candidates: uniqueCandidates };
         }
 
         function normalizeScoreValue(rawScore) {
@@ -3302,6 +3522,7 @@
                 }
 
                 renderAnalysis(analysisObj, analysisObj.image_url);
+                renderQuickSearchCandidates(lastQuickSearchCandidates, query, 0);
                 showToast(`Resultado encontrado: ${analysisObj.product_name}`, "success");
             } catch (err) {
                 showToast(err.message || "No se pudo completar la búsqueda.", "error");
