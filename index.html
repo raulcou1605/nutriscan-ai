@@ -2456,28 +2456,36 @@
             container.innerHTML = Array.from(grouped.values()).map(group => {
                 const rowsHtml = group.items.map(item => {
                     const isChecked = Boolean(item.checked);
+                    const safeName = String(item.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const safeCategory = String(item.category || 'Aprobado').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                     return `
-                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isChecked ? 'bg-emerald-50/50 border-emerald-100 opacity-75' : 'bg-slate-50 border-slate-100'} transition">
-                            <button type="button" onclick="toggleSmartGroceryItem('${item.id}')"
-                                    class="flex items-center gap-2.5 text-left flex-1 min-w-0">
-                                <span class="w-5 h-5 rounded-md border flex items-center justify-center text-[11px] font-bold shrink-0 ${isChecked ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-transparent'}">
+                        <div class="p-2.5 rounded-xl border ${isChecked ? 'bg-emerald-50/50 border-emerald-100 opacity-75' : 'bg-slate-50 border-slate-100'} transition space-y-2">
+                            <div class="flex items-start gap-2.5">
+                                <button type="button" onclick="toggleSmartGroceryItem('${item.id}')"
+                                        class="w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center text-[11px] font-bold shrink-0 ${isChecked ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-transparent'}"
+                                        aria-label="Marcar ${safeName}">
                                     ✓
-                                </span>
-                                <div class="min-w-0">
-                                    <span class="font-bold text-slate-800 block truncate ${isChecked ? 'line-through text-slate-400' : ''}">
-                                        ${item.name}
-                                    </span>
-                                    <span class="text-[10px] text-slate-400">${item.category || 'Aprobado'}</span>
-                                </div>
-                            </button>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white font-bold text-[10px]">
-                                    ${item.score}/100
-                                </span>
-                                <button type="button" onclick="removeSmartGroceryItem('${item.id}')"
-                                        class="text-slate-400 hover:text-rose-600 font-bold px-1.5 py-0.5 text-xs" title="Quitar">
-                                    ✕
                                 </button>
+                                <div class="flex-1 min-w-0">
+                                    <span onclick="toggleSmartGroceryItem('${item.id}')"
+                                          class="font-bold text-slate-800 block break-words leading-snug cursor-pointer ${isChecked ? 'line-through text-slate-400' : ''}">
+                                        ${safeName}
+                                    </span>
+                                    <div class="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                                        <span class="inline-flex items-center text-[10px] font-medium text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 max-w-full break-words">
+                                            ${safeCategory}
+                                        </span>
+                                        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                                            <span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white font-bold text-[10px]">
+                                                ${item.score}/100
+                                            </span>
+                                            <button type="button" onclick="removeSmartGroceryItem('${item.id}')"
+                                                    class="text-slate-400 hover:text-rose-600 font-bold px-1.5 py-0.5 text-xs rounded hover:bg-rose-50 transition" title="Quitar">
+                                                ✕
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     `;
