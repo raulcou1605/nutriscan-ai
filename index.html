@@ -236,20 +236,44 @@
 
                 <!-- RESULTADO DEL VERSUS -->
                 <div id="versus-result-box" class="w-full bg-white p-6 rounded-3xl shadow-xl hidden space-y-4 border border-indigo-100 text-left">
-                    <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-2xl text-center">
+                    <div class="bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl text-center space-y-2">
                         <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">🏆 Opción Ganadora Recomendada</span>
                         <h2 id="vs-winner-name" class="text-base font-bold text-indigo-900 mt-0.5"></h2>
                         <p id="vs-winner-reason" class="text-xs text-slate-600 mt-1"></p>
+                        <button type="button" id="vs-winner-pantry-btn" onclick="saveVersusWinnerToSmartGroceryList()"
+                                class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/90 font-bold py-2.5 px-3 rounded-xl transition text-xs flex items-center justify-center gap-1.5">
+                            ⭐ Guardar ganador en Mi Despensa Segura
+                        </button>
+                        <p id="vs-winner-pantry-hint" class="text-[10px] text-slate-500"></p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                            <span id="vs-p1-name" class="font-bold text-slate-800 block mb-1"></span>
-                            <div id="vs-p1-score" class="font-bold"></div>
-                        </div>
-                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                            <span id="vs-p2-name" class="font-bold text-slate-800 block mb-1"></span>
-                            <div id="vs-p2-score" class="font-bold"></div>
+                    <div class="space-y-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Registro individual en consumo de hoy (mejor o peor opción)
+                        </span>
+                        <div class="grid grid-cols-2 gap-2.5 text-xs">
+                            <div id="vs-p1-card" class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5">
+                                <div>
+                                    <span id="vs-p1-role" class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 mb-1">Opción A</span>
+                                    <span id="vs-p1-name" class="font-bold text-slate-800 block leading-snug"></span>
+                                    <div id="vs-p1-score" class="font-bold mt-1"></div>
+                                </div>
+                                <button type="button" id="vs-log-p1-btn" onclick="addVersusOptionToDailyLog(1)"
+                                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2 rounded-lg transition text-[11px] shadow-sm">
+                                    ➕ Agregar a hoy
+                                </button>
+                            </div>
+                            <div id="vs-p2-card" class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5">
+                                <div>
+                                    <span id="vs-p2-role" class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 mb-1">Opción B</span>
+                                    <span id="vs-p2-name" class="font-bold text-slate-800 block leading-snug"></span>
+                                    <div id="vs-p2-score" class="font-bold mt-1"></div>
+                                </div>
+                                <button type="button" id="vs-log-p2-btn" onclick="addVersusOptionToDailyLog(2)"
+                                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2 rounded-lg transition text-[11px] shadow-sm">
+                                    ➕ Agregar a hoy
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -1207,6 +1231,112 @@
             if (loadingEl) loadingEl.classList.add('hidden');
         }
 
+        let lastVersusComparison = null;
+
+        function resolveVersusWinnerProduct(c) {
+            if (!c) return null;
+            const p1 = c.product1 || {};
+            const p2 = c.product2 || {};
+            const winnerText = String(c.winner || '').trim().toLowerCase();
+            const p1Name = String(p1.name || '').trim().toLowerCase();
+            const p2Name = String(p2.name || '').trim().toLowerCase();
+
+            if (winnerText && p1Name && (winnerText.includes(p1Name) || p1Name.includes(winnerText))) {
+                return p1;
+            }
+            if (winnerText && p2Name && (winnerText.includes(p2Name) || p2Name.includes(winnerText))) {
+                return p2;
+            }
+
+            const s1 = Number(p1.score) || 0;
+            const s2 = Number(p2.score) || 0;
+            return s1 >= s2 ? p1 : p2;
+        }
+
+        function saveVersusWinnerToSmartGroceryList() {
+            const winnerProd = resolveVersusWinnerProduct(lastVersusComparison);
+            if (!winnerProd) {
+                showToast("Primero realiza una comparación Versus.", "warning");
+                return;
+            }
+
+            const score = Number(winnerProd.score);
+            const productName = (winnerProd.name || lastVersusComparison.winner || 'Ganador Versus').trim();
+            if (Number.isNaN(score) || score <= 80) {
+                showToast(`El ganador "${productName}" obtuvo ${score || 0}/100. Solo se guardan >80/100 en Mi Despensa Segura.`, "warning");
+                return;
+            }
+
+            const category = (winnerProd.category || 'Versus Ganador').trim();
+            const aisle = detectSupermarketAisle(category, productName);
+
+            const currentList = getSmartGroceryItems();
+            const existingIndex = currentList.findIndex(
+                item => (item.name || '').trim().toLowerCase() === productName.toLowerCase()
+            );
+
+            const entry = {
+                id: existingIndex >= 0 ? currentList[existingIndex].id : `g_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: productName,
+                category,
+                score,
+                aisleKey: aisle.key,
+                aisleTitle: aisle.title,
+                checked: existingIndex >= 0 ? Boolean(currentList[existingIndex].checked) : false,
+                addedAt: new Date().toISOString()
+            };
+
+            if (existingIndex >= 0) {
+                currentList[existingIndex] = entry;
+            } else {
+                currentList.unshift(entry);
+            }
+
+            setSmartGroceryItems(currentList);
+            renderSmartGroceryList();
+            showToast(`⭐ Ganador "${productName}" guardado en ${aisle.title}`, "success");
+        }
+
+        async function addVersusOptionToDailyLog(slot) {
+            if (!lastVersusComparison) {
+                showToast("No hay una comparación Versus activa.", "warning");
+                return;
+            }
+
+            const chosen = slot === 1 ? lastVersusComparison.product1 : lastVersusComparison.product2;
+            if (!chosen) return;
+
+            if (!currentUser) {
+                showToast("Inicia sesión para registrar en tu consumo de hoy.", "warning");
+                return;
+            }
+
+            if (!window.isUserPro) {
+                document.getElementById('paywall-modal').classList.remove('hidden');
+                return;
+            }
+
+            const chosenName = (chosen.name || (slot === 1 ? 'Opción A' : 'Opción B')).trim();
+            const chosenScore = Number(chosen.score) || 0;
+            const chosenCategory = chosen.category || 'Comparación Versus';
+            const chosenSeals = Array.isArray(chosen.seals) ? chosen.seals : [];
+
+            const { error } = await supabaseClient.from('daily_log').insert({
+                user_id: currentUser.id,
+                product_name: chosenName,
+                category: chosenCategory,
+                score: chosenScore,
+                seals: chosenSeals
+            });
+
+            if (error) {
+                showToast("Error al agregar al consumo de hoy: " + error.message, "error");
+            } else {
+                showToast(`➕ "${chosenName}" (${chosenScore}/100) agregado a tu consumo de hoy.`, "success");
+                loadDailyLog();
+            }
+        }
+
         async function runVersusComparison() {
             if (!imageVersus1 || !imageVersus2) return;
 
@@ -1236,8 +1366,44 @@
                 if (!response.ok) throw new Error(data.error || 'Error en la comparación');
 
                 const c = data.comparison;
+                lastVersusComparison = c;
+
                 document.getElementById('vs-winner-name').textContent = c.winner;
                 document.getElementById('vs-winner-reason').textContent = c.reason;
+
+                const winnerProd = resolveVersusWinnerProduct(c);
+                const winnerScore = Number(winnerProd?.score) || 0;
+                const winnerPantryBtn = document.getElementById('vs-winner-pantry-btn');
+                const winnerPantryHint = document.getElementById('vs-winner-pantry-hint');
+
+                if (winnerPantryBtn) {
+                    winnerPantryBtn.disabled = false;
+                    winnerPantryBtn.className = "w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/90 font-bold py-2.5 px-3 rounded-xl transition text-xs flex items-center justify-center gap-1.5";
+                }
+                if (winnerPantryHint) {
+                    winnerPantryHint.textContent = winnerScore > 80
+                        ? `Aprobado (${winnerScore}/100): listo para guardar en Mi Despensa Segura.`
+                        : `Puntaje del ganador: ${winnerScore}/100 (se requiere >80/100 para Mi Despensa Segura).`;
+                }
+
+                const s1 = Number(c.product1?.score) || 0;
+                const s2 = Number(c.product2?.score) || 0;
+                const p1IsBetter = s1 >= s2;
+
+                const p1RoleEl = document.getElementById('vs-p1-role');
+                const p2RoleEl = document.getElementById('vs-p2-role');
+                if (p1RoleEl) {
+                    p1RoleEl.textContent = p1IsBetter ? '✅ Mejor opción' : '⚠️ Peor opción';
+                    p1RoleEl.className = p1IsBetter
+                        ? 'inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 mb-1'
+                        : 'inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 mb-1';
+                }
+                if (p2RoleEl) {
+                    p2RoleEl.textContent = !p1IsBetter ? '✅ Mejor opción' : '⚠️ Peor opción';
+                    p2RoleEl.className = !p1IsBetter
+                        ? 'inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 mb-1'
+                        : 'inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 mb-1';
+                }
 
                 document.getElementById('vs-p1-name').textContent = c.product1.name;
                 document.getElementById('vs-p1-score').innerHTML = `Puntuación: <span class="px-2 py-0.5 rounded text-white ${c.product1.scoreBg}">${c.product1.score}/100</span>`;
