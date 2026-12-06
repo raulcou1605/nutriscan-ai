@@ -304,6 +304,23 @@
 
                 <!-- RESULTADOS DETALLADOS CON IMAGEN -->
                 <div id="result-box" class="w-full bg-white p-6 rounded-3xl shadow-xl hidden space-y-4 border border-slate-100 text-left">
+                    <!-- ALERTA ROJA CRÍTICA DE ALÉRGENOS (SEMÁFORO DE SEGURIDAD) -->
+                    <div id="allergen-critical-alert" class="hidden bg-gradient-to-br from-rose-600 via-red-600 to-rose-700 text-white p-5 rounded-3xl border-2 border-rose-300 shadow-2xl shadow-rose-600/35 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 bg-black/25 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider">
+                                🚨 ALERTA CRÍTICA DE ALÉRGENOS
+                            </span>
+                            <span class="text-[11px] font-extrabold bg-white text-rose-700 px-2.5 py-0.5 rounded-full">
+                                SEMÁFORO ROJO
+                            </span>
+                        </div>
+                        <h3 id="allergen-alert-title" class="text-lg sm:text-xl font-black leading-tight tracking-tight">
+                            ¡Riesgo detectado en tu Perfil de Salud!
+                        </h3>
+                        <p id="allergen-alert-detail" class="text-xs sm:text-sm text-rose-50 font-medium leading-relaxed"></p>
+                        <div id="allergen-matched-pills" class="flex flex-wrap gap-1.5 pt-1"></div>
+                    </div>
+
                     <!-- Miniatura de la foto -->
                     <div class="w-full h-48 bg-slate-100 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center">
                         <img id="res-img" src="" alt="Producto escaneado" class="w-full h-full object-cover">
@@ -1343,7 +1360,89 @@
             }
         }
 
+        function evaluateCriticalAllergens(analysisObj) {
+            const rawNotes = (userHealthProfile && userHealthProfile.notes) ? String(userHealthProfile.notes) : '';
+            const blockedTerms = rawNotes
+                .split(',')
+                .map(t => t.trim())
+                .filter(Boolean);
+
+            const alertBox = document.getElementById('allergen-critical-alert');
+            const titleEl = document.getElementById('allergen-alert-title');
+            const detailEl = document.getElementById('allergen-alert-detail');
+            const pillsEl = document.getElementById('allergen-matched-pills');
+
+            if (!alertBox) return;
+
+            if (blockedTerms.length === 0 || !analysisObj) {
+                alertBox.classList.add('hidden');
+                return;
+            }
+
+            const textParts = [
+                analysisObj.product_name || analysisObj.name || '',
+                analysisObj.category || '',
+                analysisObj.summary || '',
+                ...(Array.isArray(analysisObj.seals) ? analysisObj.seals : []),
+                ...(Array.isArray(analysisObj.harmful)
+                    ? analysisObj.harmful.map(h => `${h.name || ''} ${h.damage || ''}`)
+                    : []),
+                ...(Array.isArray(analysisObj.benefits)
+                    ? analysisObj.benefits.map(b => b.text || '')
+                    : [])
+            ];
+            const searchableText = textParts.join(' ').toLowerCase();
+
+            const matches = [];
+            blockedTerms.forEach(term => {
+                const norm = term.toLowerCase();
+                // Coincidencia directa o variantes comunes (ej. cacahuate / cacahuates, lactosa / lácteos / leche)
+                const variants = [norm];
+                if (norm.includes('cacahu')) variants.push('cacahuate', 'cacahuates', 'maní', 'mani');
+                if (norm.includes('lactos')) variants.push('lactosa', 'lácteo', 'lacteo', 'lácteos', 'lacteos', 'leche');
+                if (norm.includes('gluten')) variants.push('gluten', 'trigo', 'cebada', 'centeno');
+
+                const isHit = variants.some(v => v && searchableText.includes(v));
+                if (isHit) {
+                    const mentionsTraces = searchableText.includes('traza') || searchableText.includes('puede contener') || searchableText.includes('contaminación cruzada') || searchableText.includes('contaminacion cruzada');
+                    matches.push({
+                        term,
+                        traceHint: mentionsTraces
+                    });
+                }
+            });
+
+            if (matches.length === 0) {
+                alertBox.classList.add('hidden');
+                return;
+            }
+
+            const matchedNames = matches.map(m => m.term);
+            const hasTraceWarning = matches.some(m => m.traceHint);
+
+            if (titleEl) {
+                titleEl.textContent = hasTraceWarning
+                    ? `¡Posible presencia o trazas de ${matchedNames.join(', ')}!`
+                    : `¡Presencia detectada de ${matchedNames.join(', ')}!`;
+            }
+
+            if (detailEl) {
+                detailEl.textContent = hasTraceWarning
+                    ? `La IA identificó indicios o posibles trazas vinculadas a (${matchedNames.join(', ')}) en el análisis del producto. Revisa la etiqueta y evita su consumo si tienes alergia o intolerancia.`
+                    : `Este producto o platillo contiene o se asocia con ingredientes bloqueados en tu Perfil de Salud (${matchedNames.join(', ')}). Evítalo antes de consumir.`;
+            }
+
+            if (pillsEl) {
+                pillsEl.innerHTML = matchedNames
+                    .map(name => `<span class="bg-white/20 border border-white/40 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">⚠️ ${name}</span>`)
+                    .join('');
+            }
+
+            alertBox.classList.remove('hidden');
+        }
+
         function renderAnalysis(a, imgSrc) {
+            evaluateCriticalAllergens(a);
             if (imgSrc) {
                 document.getElementById('res-img').src = imgSrc;
             } else {
