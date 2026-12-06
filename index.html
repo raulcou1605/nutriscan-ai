@@ -300,6 +300,7 @@
                     </button>
                 </div>
             </div>
+
             <!-- SECCIÓN DE MI CUENTA (CORREO, CAMBIAR CONTRASEÑA Y ELIMINAR CUENTA) -->
             <div id="account-settings-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-left">
                 <button type="button" onclick="toggleAccountSection()" aria-expanded="false" aria-controls="account-settings-body"
@@ -432,7 +433,6 @@
             </div>
         </div>
     </div>
-
 
     <!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR CUENTA -->
     <div id="delete-account-modal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center p-4 z-50">
@@ -1474,6 +1474,7 @@
                 btn.textContent = 'Confirmar eliminación';
             }
         }
+
         // ==========================================
         // REPORTAR PROBLEMA O SUGERENCIA DE MEJORA
         // ==========================================
@@ -1520,39 +1521,18 @@
                     })
                 });
 
-                if (response.ok) {
-                    msgEl.value = '';
-                    statusEl.textContent = feedbackType === 'bug'
-                        ? '¡Gracias! Tu reporte de problema fue enviado.'
-                        : '¡Gracias! Tu sugerencia de mejora fue enviada.';
-                    statusEl.classList.add('text-emerald-600');
-                    return;
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.error || 'No se pudo enviar el correo directamente.');
                 }
 
-                if (response.status === 404 && currentUser) {
-                    const { error: dbError } = await supabaseClient
-                        .from('feedback')
-                        .insert({
-                            user_id: currentUser.id,
-                            email: currentUser.email,
-                            type: feedbackType,
-                            message
-                        });
-
-                    if (dbError) throw dbError;
-
-                    msgEl.value = '';
-                    statusEl.textContent = feedbackType === 'bug'
-                        ? '¡Gracias! Tu reporte de problema quedó registrado.'
-                        : '¡Gracias! Tu sugerencia de mejora quedó registrada.';
-                    statusEl.classList.add('text-emerald-600');
-                    return;
-                }
-
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.error || 'No se pudo enviar el mensaje.');
+                msgEl.value = '';
+                statusEl.textContent = feedbackType === 'bug'
+                    ? '¡Gracias! Tu reporte de problema fue enviado directamente al correo.'
+                    : '¡Gracias! Tu sugerencia de mejora fue enviada directamente al correo.';
+                statusEl.classList.add('text-emerald-600');
             } catch (err) {
-                statusEl.textContent = 'Error al enviar: ' + err.message;
+                statusEl.textContent = 'Error al enviar al correo: ' + err.message;
                 statusEl.classList.add('text-rose-600');
             } finally {
                 if (btn) {
