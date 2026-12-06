@@ -50,66 +50,6 @@
             <button onclick="logout()" class="text-xs bg-black/20 hover:bg-black/30 px-3 py-1.5 rounded-full transition">Salir</button>
         </div>
 
-        <!-- PANEL DE PERFIL DE SALUD (PRO) -->
-        <div id="health-profile-card" class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                    🩺 Perfil de Salud Personalizado
-                    <span class="text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">PRO</span>
-                </h3>
-            </div>
-
-            <!-- Vista para usuarios GRATUITOS -->
-            <div id="health-pro-locked" class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
-                Configura alergias, diabetes, hipertensión u objetivos físicos para recibir alertas personalizadas en cada escaneo. 
-                <button onclick="window.location.href=STRIPE_LINK" class="text-emerald-600 font-semibold underline ml-1">Desbloquear con PRO</button>
-            </div>
-
-            <!-- Formulario activo para usuarios PRO -->
-            <div id="health-pro-form" class="hidden space-y-3 mt-2">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Objetivo principal</label>
-                    <select id="health-goal" class="w-full text-sm rounded-lg border border-slate-300 p-2 bg-white focus:outline-none focus:border-emerald-500">
-                        <option value="general">Alimentación balanceada (General)</option>
-                        <option value="perdida_peso">Déficit calórico / Bajar de peso</option>
-                        <option value="ganancia_muscular">Alto en proteína / Ganar músculo</option>
-                        <option value="diabetes">Control de glucosa / Bajo en azúcar</option>
-                        <option value="hipertension">Control de presión / Bajo en sodio</option>
-                        <option value="keto">Dieta Cetogénica (Keto / Low Carb)</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Alergias o ingredientes a evitar</label>
-                    <input type="text" id="health-notes" placeholder="Ej. Gluten, lactosa, cacahuate, edulcorantes..." 
-                           class="w-full text-sm rounded-lg border border-slate-300 p-2 focus:outline-none focus:border-emerald-500">
-                </div>
-
-                <button id="save-health-btn" onclick="saveHealthProfile()" 
-                        class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-lg transition">
-                    Guardar preferencias de salud
-                </button>
-                <p id="health-save-msg" class="text-xs text-emerald-600 text-center hidden">¡Perfil actualizado!</p>
-
-                <!-- SECCIÓN PARA VER Y GESTIONAR PREFERENCIAS GUARDADAS -->
-                <div class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
-                    <h3 class="text-sm font-bold text-slate-800 mb-3">📋 Tus Alergias e Ingredientes Bloqueados</h3>
-                    
-                    <!-- Contenedor dinámico de la lista -->
-                    <div id="health-preferences-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-600 mb-3">
-                        <!-- Los elementos guardados se cargarán aquí automáticamente -->
-                    </div>
-                </div>
-
-                <!-- Botón de gestión/cancelación en Stripe (Visible solo para PRO) -->
-                <div class="pt-3 border-t border-slate-100 text-center">
-                    <button onclick="openStripePortal()" class="text-xs text-rose-500 font-medium hover:underline">
-                        Gestionar o cancelar suscripción en Stripe
-                    </button>
-                </div>
-            </div>
-        </div>
-
         <div class="w-full px-4 space-y-6">
             <!-- TARJETA PRINCIPAL DE ESCANEO -->
             <div class="bg-white p-6 rounded-3xl shadow-xl border border-slate-100 text-center space-y-6">
@@ -162,6 +102,59 @@
                     <button onclick="toggleVersusMode()" class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
                         ⚡ Modo Versus (Comparar 2 Productos) <span class="bg-white/25 px-1.5 py-0.5 rounded text-[9px] uppercase">PRO</span>
                     </button>
+                </div>
+            </div>
+
+            <!-- PANEL DE PERFIL DE SALUD (PRO) -->
+            <div id="health-profile-card" class="w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                        🩺 Perfil de Salud Personalizado
+                        <span class="text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">PRO</span>
+                    </h3>
+                </div>
+
+                <!-- Vista para usuarios GRATUITOS -->
+                <div id="health-pro-locked" class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
+                    Configura alergias, diabetes, hipertensión u objetivos físicos para recibir alertas personalizadas en cada escaneo. 
+                    <button onclick="window.location.href=STRIPE_LINK" class="text-emerald-600 font-semibold underline ml-1">Desbloquear con PRO</button>
+                </div>
+
+                <!-- Formulario activo para usuarios PRO -->
+                <div id="health-pro-form" class="hidden space-y-3 mt-2">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Objetivo principal</label>
+                        <select id="health-goal" class="w-full text-sm rounded-lg border border-slate-300 p-2 bg-white focus:outline-none focus:border-emerald-500">
+                            <option value="general">Alimentación balanceada (General)</option>
+                            <option value="perdida_peso">Déficit calórico / Bajar de peso</option>
+                            <option value="ganancia_muscular">Alto en proteína / Ganar músculo</option>
+                            <option value="diabetes">Control de glucosa / Bajo en azúcar</option>
+                            <option value="hipertension">Control de presión / Bajo en sodio</option>
+                            <option value="keto">Dieta Cetogénica (Keto / Low Carb)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Alergias o ingredientes a evitar</label>
+                        <input type="text" id="health-notes" placeholder="Ej. Gluten, lactosa, cacahuate, edulcorantes..." 
+                               class="w-full text-sm rounded-lg border border-slate-300 p-2 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <button id="save-health-btn" onclick="saveHealthProfile()" 
+                            class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-lg transition">
+                        Guardar preferencias de salud
+                    </button>
+                    <p id="health-save-msg" class="text-xs text-emerald-600 text-center hidden">¡Perfil actualizado!</p>
+
+                    <!-- SECCIÓN PARA VER Y GESTIONAR PREFERENCIAS GUARDADAS -->
+                    <div class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3">📋 Tus Alergias e Ingredientes Bloqueados</h3>
+                        
+                        <!-- Contenedor dinámico de la lista -->
+                        <div id="health-preferences-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-600 mb-3">
+                            <!-- Los elementos guardados se cargarán aquí automáticamente -->
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -286,6 +279,12 @@
 
                 <button onclick="generateDailyReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
                     📊 Generar Reporte y Recomendaciones en PDF
+                </button>
+            </div>
+            <!-- GESTIÓN DE SUSCRIPCIÓN EN STRIPE (AL FINAL, SOLO PRO) -->
+            <div id="stripe-manage-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center hidden">
+                <button onclick="openStripePortal()" class="text-xs text-rose-500 font-medium hover:underline">
+                    Gestionar o cancelar suscripción en Stripe
                 </button>
             </div>
         </div>
@@ -864,10 +863,12 @@
         function setupHealthProfileUI(profile) {
             const lockedBox = document.getElementById('health-pro-locked');
             const proForm = document.getElementById('health-pro-form');
+            const stripeSection = document.getElementById('stripe-manage-section');
 
             if (profile && profile.is_pro) {
                 lockedBox.classList.add('hidden');
                 proForm.classList.remove('hidden');
+                if (stripeSection) stripeSection.classList.remove('hidden');
 
                 userHealthProfile.goal = profile.health_goal || 'general';
                 userHealthProfile.notes = profile.health_notes || '';
@@ -877,6 +878,7 @@
             } else {
                 lockedBox.classList.remove('hidden');
                 proForm.classList.add('hidden');
+                if (stripeSection) stripeSection.classList.add('hidden');
             }
         }
 
