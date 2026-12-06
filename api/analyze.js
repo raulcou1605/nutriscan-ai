@@ -97,9 +97,9 @@ module.exports = async function handler(req, res) {
                 : '';
             analysisGoalText = `Analiza este plato de comida preparado o menú de restaurante.${dishHint} Estima visualmente las porciones, calorías aproximadas y distribución de macronutrientes.`;
         } else if (!hasImage && hasTextProduct) {
-            analysisGoalText = `Analiza este producto alimenticio empacado a partir de sus datos de catálogo y nutrición (sin fotografía): Nombre="${cleanProductName}", Categoría="${cleanCategory || 'Producto Empacado'}", Datos nutricionales/contexto="${cleanOffContext}". Usa el mismo criterio estricto de puntuación (0 a 100) que usarías al ver su etiqueta en foto: penaliza alto sodio/sal, salsas botaneras/ultraprocesadas, azúcares añadidos y grasas saturadas.`;
+            analysisGoalText = `Analiza este producto alimenticio empacado a partir de sus datos de catálogo y nutrición (sin fotografía): Nombre="${cleanProductName}", Categoría="${cleanCategory || 'Producto Empacado'}", Datos nutricionales/contexto="${cleanOffContext}". REGLA ESTRICTA DE ALÉRGENOS E INGREDIENTES: Basa "harmful" y las alertas de alérgenos ÚNICAMENTE en los ingredientes, datos nutricionales y texto proporcionados. NO inventes ni asumas alérgenos (como harina, trigo, gluten, cacahuate o frutos secos) si no están respaldados por los datos enviados o si contradicen la información del producto; si falta la lista de ingredientes o no hay evidencia de un alérgeno, indícalo con cautela sin afirmar que "contiene" algo que no consta. Usa el mismo criterio estricto de puntuación (0 a 100) que usarías al ver su etiqueta en foto: penaliza alto sodio/sal, salsas botaneras/ultraprocesadas, azúcares añadidos y grasas saturadas.`;
         } else {
-            analysisGoalText = `Analiza esta etiqueta o producto alimenticio empacado.`;
+            analysisGoalText = `Analiza esta etiqueta o producto alimenticio empacado. REGLA ESTRICTA DE ALÉRGENOS: Reporta ingredientes dañinos o alérgenos SOLO si son visibles o legibles en la imagen o están explícitamente respaldados; no inventes alérgenos no respaldados por la evidencia.`;
         }
 
         let personalizationPrompt = "";
@@ -113,7 +113,7 @@ module.exports = async function handler(req, res) {
     - Objetivo nutricional: ${healthProfile.goal}
     - Alergias o restricciones estrictas: ${healthProfile.notes || "Ninguna especificada"}
     
-    INSTRUCCIÓN ADICIONAL: Evalúa el contenido específicamente bajo este perfil. Si contiene alérgenos o contradice su objetivo, refléjalo con claridad y adapta las alternativas sugeridas a este perfil.`;
+    INSTRUCCIÓN ADICIONAL: Evalúa el contenido específicamente bajo este perfil. Solo marca una alerta por alérgeno si existe evidencia real en los datos/imagen del producto (nunca lo inventes ni contradigas una descripción explícita de ausencia). Si contradice su objetivo nutricional (por ejemplo, azúcar, grasas saturadas o exceso de sodio según su meta), refléjalo con claridad y adapta las alternativas sugeridas a este perfil.`;
             }
         } else {
             proAlternativesInstruction = `\n  "alternatives": [],`;
@@ -130,7 +130,7 @@ module.exports = async function handler(req, res) {
   "score": 75,
   "scoreBg": "bg-amber-500",
   "seals": ["Exceso Sodio", "Exceso Azúcares"],
-  "harmful": [{"name": "Ingrediente", "damage": "Efecto negativo"}],
+  "harmful": [{"name": "Ingrediente o componente real del producto", "damage": "Efecto negativo respaldado por los datos o etiqueta"}],
   "benefits": [{"text": "Punto favorable"}],${proAlternativesInstruction}
   "summary": "Resumen breve del análisis general."
 }${personalizationPrompt}`
