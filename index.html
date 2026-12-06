@@ -461,6 +461,10 @@
                                 class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/90 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1.5">
                             ⭐ Guardar en mis favoritos / Lista del súper
                         </button>
+                        <button type="button" id="share-result-card-btn" onclick="openShareResultModal()"
+                                class="w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-bold py-2.5 px-3 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
+                            📤 Compartir resultado (WhatsApp / Stories)
+                        </button>
                     </div>
                     <p id="res-summary" class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
                 </div>
@@ -944,6 +948,42 @@
                 </button>
                 <button onclick="closeReportModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-3 rounded-xl transition text-xs">
                     Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE TARJETA COMPARTIBLE (WHATSAPP / INSTAGRAM STORIES) -->
+    <div id="share-card-modal" class="fixed inset-0 bg-black/70 backdrop-blur-xs hidden flex items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="bg-white max-w-sm w-full p-5 rounded-3xl space-y-4 shadow-2xl border border-slate-100 text-left my-auto">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                        📲 Tarjeta para WhatsApp / Stories
+                    </h3>
+                    <p class="text-[11px] text-slate-500">Imagen limpia con calificación y sello NutriScan AI</p>
+                </div>
+                <button type="button" onclick="closeShareResultModal()" class="text-xs text-slate-400 hover:text-slate-700 font-bold px-2 py-1 rounded-lg hover:bg-slate-100">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Vista previa generada en Canvas -->
+            <div class="w-full bg-slate-900 rounded-2xl p-2.5 flex items-center justify-center border border-slate-800">
+                <img id="share-card-preview-img" src="" alt="Vista previa de tarjeta compartible"
+                     class="w-full max-h-80 object-contain rounded-xl shadow-lg">
+            </div>
+            <canvas id="share-card-canvas" width="1080" height="1350" class="hidden"></canvas>
+
+            <!-- Botones de acción para compartir / descargar -->
+            <div class="space-y-2 pt-1">
+                <button type="button" id="share-native-btn" onclick="shareGeneratedCard()"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl transition text-xs shadow-md flex items-center justify-center gap-1.5">
+                    🚀 Compartir en WhatsApp / Stories
+                </button>
+                <button type="button" id="download-card-btn" onclick="downloadGeneratedCard()"
+                        class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center gap-1.5">
+                    📥 Descargar imagen (PNG)
                 </button>
             </div>
         </div>
@@ -3617,6 +3657,351 @@
                 }
             }
         }
+
+        // ==========================================
+        // TARJETA COMPARTIBLE PARA REDES / WHATSAPP
+        // ==========================================
+        let currentShareCardBlob = null;
+        let currentShareCardDataUrl = '';
+        let currentShareCardFileName = 'NutriScan_Resultado.png';
+
+        function drawRoundedRectCanvas(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        function wrapCanvasText(ctx, text, maxWidth, maxLines = 3) {
+            const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+            if (words.length === 0) return ['Producto escaneado'];
+            const lines = [];
+            let currentLine = words[0];
+
+            for (let i = 1; i < words.length; i++) {
+                const testLine = `${currentLine} ${words[i]}`;
+                if (ctx.measureText(testLine).width <= maxWidth) {
+                    currentLine = testLine;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                    if (lines.length === maxLines) break;
+                }
+            }
+
+            if (lines.length < maxLines) {
+                lines.push(currentLine);
+            } else if (lines.length === maxLines && words.length > 0) {
+                let lastLine = lines[maxLines - 1];
+                while (lastLine.length > 3 && ctx.measureText(`${lastLine}...`).width > maxWidth) {
+                    lastLine = lastLine.slice(0, -1);
+                }
+                if (lines.join(' ').length < words.join(' ').length) {
+                    lines[maxLines - 1] = `${lastLine}...`;
+                }
+            }
+            return lines;
+        }
+
+        function loadImageForCanvas(srcUrl) {
+            return new Promise((resolve) => {
+                if (!srcUrl) return resolve(null);
+                const img = new Image();
+                if (!srcUrl.startsWith('data:') && !srcUrl.startsWith('blob:')) {
+                    img.crossOrigin = 'anonymous';
+                }
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = srcUrl;
+            });
+        }
+
+        async function renderShareResultCardCanvas() {
+            const canvas = document.getElementById('share-card-canvas');
+            if (!canvas || !lastAnalyzedProduct) return null;
+
+            const width = 1080;
+            const height = 1350;
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            const score = Math.max(0, Math.min(100, Number(lastAnalyzedProduct.score) || 0));
+            const productName = String(lastAnalyzedProduct.product_name || lastAnalyzedProduct.name || 'Producto').trim();
+            const categoryText = String(lastAnalyzedProduct.category || 'Análisis Nutricional').trim();
+            const domImgEl = document.getElementById('res-img');
+            const imgSrc = (domImgEl && domImgEl.src) || lastAnalyzedProduct.image_url || '';
+            const loadedPhoto = await loadImageForCanvas(imgSrc);
+
+            // Fondo limpio con degradado suave verde esmeralda / slate
+            const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+            bgGrad.addColorStop(0, '#ecfdf5');
+            bgGrad.addColorStop(0.55, '#f8fafc');
+            bgGrad.addColorStop(1, '#f0fdfa');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Decoración sutil superior
+            ctx.save();
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+            ctx.beginPath();
+            ctx.arc(960, 140, 260, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Tarjeta principal blanca centrada
+            const cardX = 64;
+            const cardY = 64;
+            const cardW = width - 128;
+            const cardH = height - 128;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.10)';
+            ctx.shadowBlur = 40;
+            ctx.shadowOffsetY = 16;
+            drawRoundedRectCanvas(ctx, cardX, cardY, cardW, cardH, 48);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.restore();
+
+            drawRoundedRectCanvas(ctx, cardX, cardY, cardW, cardH, 48);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Encabezado: Sello / Marca NutriScan AI
+            const headerY = cardY + 56;
+            drawRoundedRectCanvas(ctx, cardX + 56, headerY, 340, 62, 31);
+            ctx.fillStyle = '#ecfdf5';
+            ctx.fill();
+            ctx.strokeStyle = '#a7f3d0';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#047857';
+            ctx.font = 'bold 28px Arial, sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🥗 NutriScan AI', cardX + 86, headerY + 32);
+
+            // Badge de estado según puntaje
+            const statusText = score >= 70 ? 'SALUDABLE' : score >= 40 ? 'MODERADO' : 'A EVITAR';
+            const statusBg = score >= 70 ? '#d1fae5' : score >= 40 ? '#fef3c7' : '#ffe4e6';
+            const statusFg = score >= 70 ? '#065f46' : score >= 40 ? '#92400e' : '#9f1239';
+            ctx.font = 'bold 24px Arial, sans-serif';
+            const statusW = Math.max(180, ctx.measureText(statusText).width + 52);
+            drawRoundedRectCanvas(ctx, cardX + cardW - 56 - statusW, headerY + 5, statusW, 52, 26);
+            ctx.fillStyle = statusBg;
+            ctx.fill();
+            ctx.fillStyle = statusFg;
+            ctx.textAlign = 'center';
+            ctx.fillText(statusText, cardX + cardW - 56 - statusW / 2, headerY + 32);
+            ctx.textAlign = 'left';
+
+            // Marco limpio para la foto del producto
+            const photoX = cardX + 56;
+            const photoY = headerY + 92;
+            const photoW = cardW - 112;
+            const photoH = 540;
+
+            drawRoundedRectCanvas(ctx, photoX, photoY, photoW, photoH, 36);
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fill();
+
+            ctx.save();
+            drawRoundedRectCanvas(ctx, photoX, photoY, photoW, photoH, 36);
+            ctx.clip();
+
+            if (loadedPhoto && loadedPhoto.width > 0 && loadedPhoto.height > 0) {
+                const imgRatio = loadedPhoto.width / loadedPhoto.height;
+                const boxRatio = photoW / photoH;
+                let drawW = photoW;
+                let drawH = photoH;
+                let drawX = photoX;
+                let drawY = photoY;
+
+                if (imgRatio > boxRatio) {
+                    drawH = photoH;
+                    drawW = drawH * imgRatio;
+                    drawX = photoX - (drawW - photoW) / 2;
+                } else {
+                    drawW = photoW;
+                    drawH = drawW / imgRatio;
+                    drawY = photoY - (drawH - photoH) / 2;
+                }
+                ctx.drawImage(loadedPhoto, drawX, drawY, drawW, drawH);
+            } else {
+                ctx.fillStyle = '#065f46';
+                ctx.font = 'bold 42px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🥑 Análisis Nutricional', photoX + photoW / 2, photoY + photoH / 2);
+                ctx.textAlign = 'left';
+            }
+            ctx.restore();
+
+            // Nombre del producto y categoría
+            const infoY = photoY + photoH + 54;
+            ctx.fillStyle = '#059669';
+            ctx.font = 'bold 24px Arial, sans-serif';
+            const cleanCat = categoryText.toUpperCase();
+            ctx.fillText(cleanCat.length > 42 ? `${cleanCat.slice(0, 42)}...` : cleanCat, cardX + 56, infoY);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 48px Arial, sans-serif';
+            const titleLines = wrapCanvasText(ctx, productName, cardW - 112, 2);
+            let nameCursorY = infoY + 56;
+            titleLines.forEach((line) => {
+                ctx.fillText(line, cardX + 56, nameCursorY);
+                nameCursorY += 58;
+            });
+
+            // Caja destacada con la calificación (ej. 85/100)
+            const scoreBoxY = Math.max(nameCursorY + 18, photoY + photoH + 225);
+            const scoreBoxH = 148;
+            const scoreGrad = score >= 70
+                ? ctx.createLinearGradient(photoX, scoreBoxY, photoX + photoW, scoreBoxY)
+                : score >= 40
+                    ? ctx.createLinearGradient(photoX, scoreBoxY, photoX + photoW, scoreBoxY)
+                    : ctx.createLinearGradient(photoX, scoreBoxY, photoX + photoW, scoreBoxY);
+
+            if (score >= 70) {
+                scoreGrad.addColorStop(0, '#059669');
+                scoreGrad.addColorStop(1, '#0d9488');
+            } else if (score >= 40) {
+                scoreGrad.addColorStop(0, '#d97706');
+                scoreGrad.addColorStop(1, '#ea580c');
+            } else {
+                scoreGrad.addColorStop(0, '#e11d48');
+                scoreGrad.addColorStop(1, '#be123c');
+            }
+
+            drawRoundedRectCanvas(ctx, photoX, scoreBoxY, photoW, scoreBoxH, 32);
+            ctx.fillStyle = scoreGrad;
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.font = 'bold 26px Arial, sans-serif';
+            ctx.fillText('CALIFICACIÓN NUTRISCAN AI', photoX + 36, scoreBoxY + 46);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 28px Arial, sans-serif';
+            ctx.fillText('Escaneado con IA', photoX + 36, scoreBoxY + 98);
+
+            ctx.textAlign = 'right';
+            ctx.font = 'bold 68px Arial, sans-serif';
+            ctx.fillText(`${score}/100`, photoX + photoW - 36, scoreBoxY + 76);
+            ctx.textAlign = 'left';
+
+            // Pie de tarjeta con sello oficial de NutriScan AI
+            const footerY = cardY + cardH - 76;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(photoX, footerY - 26);
+            ctx.lineTo(photoX + photoW, footerY - 26);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 26px Arial, sans-serif';
+            ctx.fillText('✓ Verificado por NutriScan AI', photoX, footerY + 8);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#059669';
+            ctx.font = 'bold 24px Arial, sans-serif';
+            ctx.fillText('an-ai-green.vercel.app', photoX + photoW, footerY + 8);
+            ctx.textAlign = 'left';
+
+            currentShareCardDataUrl = canvas.toDataURL('image/png');
+            const slug = productName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 28) || 'Resultado';
+            currentShareCardFileName = `NutriScan_${slug}_${score}pts.png`;
+
+            currentShareCardBlob = await new Promise((resolve) => {
+                canvas.toBlob((blob) => resolve(blob), 'image/png');
+            });
+
+            return currentShareCardDataUrl;
+        }
+
+        async function openShareResultModal() {
+            if (!lastAnalyzedProduct) {
+                showToast("Primero analiza un producto para generar su tarjeta.", "warning");
+                return;
+            }
+
+            const modal = document.getElementById('share-card-modal');
+            const previewImg = document.getElementById('share-card-preview-img');
+            if (!modal || !previewImg) return;
+
+            previewImg.src = '';
+            modal.classList.remove('hidden');
+
+            const dataUrl = await renderShareResultCardCanvas();
+            if (dataUrl) {
+                previewImg.src = dataUrl;
+            } else {
+                showToast("No se pudo generar la tarjeta compartible.", "error");
+                modal.classList.add('hidden');
+            }
+        }
+
+        function closeShareResultModal() {
+            const modal = document.getElementById('share-card-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function downloadGeneratedCard() {
+            if (!currentShareCardDataUrl) {
+                showToast("Genera primero la tarjeta del resultado.", "warning");
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = currentShareCardDataUrl;
+            link.download = currentShareCardFileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("Imagen descargada lista para WhatsApp o Stories.", "success");
+        }
+
+        async function shareGeneratedCard() {
+            if (!currentShareCardBlob && !currentShareCardDataUrl) {
+                showToast("Genera primero la tarjeta del resultado.", "warning");
+                return;
+            }
+
+            const score = Number(lastAnalyzedProduct?.score) || 0;
+            const productName = String(lastAnalyzedProduct?.product_name || lastAnalyzedProduct?.name || 'este producto').trim();
+            const shareCaption = `Analicé "${productName}" en NutriScan AI y obtuvo ${score}/100. Pruébalo gratis en https://an-ai-green.vercel.app`;
+
+            try {
+                if (navigator.share && currentShareCardBlob && typeof File !== 'undefined') {
+                    const file = new File([currentShareCardBlob], currentShareCardFileName, { type: 'image/png' });
+                    const shareData = {
+                        title: `NutriScan AI - ${productName} (${score}/100)`,
+                        text: shareCaption,
+                        files: [file]
+                    };
+
+                    if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+                        await navigator.share(shareData);
+                        showToast("¡Tarjeta compartida con éxito!", "success");
+                        return;
+                    }
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                console.warn("Web Share con archivo no disponible o cancelado:", err);
+            }
+
+            // Respaldo para escritorio o navegadores sin Web Share API de archivos: descargar PNG y abrir WhatsApp
+            downloadGeneratedCard();
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(shareCaption)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
+
     </script>
 </body>
 </html>
