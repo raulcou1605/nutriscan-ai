@@ -1,7 +1,3 @@
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Método no permitido" });
@@ -9,46 +5,57 @@ export default async function handler(req, res) {
 
   try {
     const { type, message, email, userId } = req.body || {};
-    const cleanType = type === "suggestion" ? "suggestion" : "bug";
-    const cleanMessage = typeof message === "string" ? message.trim() : "";
 
-    if (cleanMessage.length < 10) {
-      return res.status(400).json({ error: "Escribe al menos 10 caracteres." });
+    if (!message || String(message).trim().length < 10) {
+      return res.status(400).json({ error: "El mensaje debe tener al menos 10 caracteres." });
     }
 
+    const resendApiKey = process.env.RESEND_API_KEY;
     const toEmail = process.env.FEEDBACK_TO_EMAIL;
-    const fromEmail = process.env.FEEDBACK_FROM_EMAIL || "NutriScan AI <onboarding@resend.dev>";
+    const fromEmail = process.env.FEEDBACK_FROM_EMAIL || "onboarding@resend.dev";
 
-    if (!process.env.RESEND_API_KEY || !toEmail) {
+    if (!resendApiKey || !toEmail) {
       return res.status(500).json({
-        error: "Falta configurar RESEND_API_KEY o FEEDBACK_TO_EMAIL en las variables de entorno."
+        error: "Faltan variables de entorno RESEND_API_KEY o FEEDBACK_TO_EMAIL en Vercel."
       });
     }
 
-    const label = cleanType === "bug" ? "Reporte de problema" : "Sugerencia de mejora";
+    const kindLabel = type === "suggestion" ? "Sugerencia de mejora" : "Reporte de problema";
+    const subject = `[NutriScan AI] ${kindLabel}`;
 
-    const { error } = await resend.emails.send({
-      from: fromEmail,
-      to: [toEmail],
-      replyTo: email || undefined,
-      subject: `[NutriScan AI] ${label}`,
-      text: [
-        `Tipo: ${label}`,
-        `Usuario ID: ${userId || "No autenticado"}`,
-        `Correo del usuario: ${email || "No proporcionado"}`,
-        `Fecha: ${new Date().toISOString()}`,
-        "",
-        "Mensaje:",
-        cleanMessage
-      ].join("\n")
+    const htmlBody = `
+      <h2>${kindLabel} - NutriScan AI</h2>
+      <p><strong>Tipo:</strong> ${kindLabel}</p>
+      <p><strong>Correo del usuario:</strong> ${email || "No autenticado / Anónimo"}</p>
+      <p><strong>ID de usuario:</strong> ${userId || "N/A"}</p>
+      <p><strong>Mensaje:</strong></p>
+      <p>${String(message).replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</p>
+    `;
+
+    const resendResponse = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [toEmail],
+        subject,
+        html: htmlBody
+      })
     });
 
-    if (error) {
-      return res.status(500).json({ error: error.message || "Error al enviar correo." });
+    const resendData = await resendResponse.json().catch(() => ({}));
+
+    if (!resendResponse.ok) {
+      return res.status(resendResponse.status || 500).json({
+        error: resendData.message || resendData.error || "Resend rechazó el envío del correo."
+      });
     }
 
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, id: resendData.id });
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Error interno del servidor." });
+    return res.status(500).json({ error: err.message || "Error interno al enviar el correo." });
   }
 }
