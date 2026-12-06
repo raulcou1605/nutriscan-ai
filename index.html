@@ -447,7 +447,36 @@
                         </span>
                         <button type="button" onclick="loadScanHistory()" class="text-xs text-emerald-600 font-semibold hover:underline shrink-0">Actualizar</button>
                     </div>
-                    <div id="history-list" class="space-y-2 max-h-96 overflow-y-auto text-xs text-slate-600">
+
+                    <!-- Buscador en el historial -->
+                    <div class="relative">
+                        <input type="search" id="history-search-input" oninput="renderHistoryList()"
+                               placeholder="Buscar producto, categoría o sello..."
+                               class="w-full text-xs rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-9 pr-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                        <span class="absolute left-3 top-2.5 text-slate-400 text-xs pointer-events-none">🔎</span>
+                    </div>
+
+                    <!-- Filtros por puntaje nutricional -->
+                    <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
+                        <button type="button" id="hist-filter-all" onclick="setHistoryFilter('all')"
+                                class="py-1.5 px-2 rounded-lg bg-white text-slate-800 shadow-sm transition truncate">
+                            Todos
+                        </button>
+                        <button type="button" id="hist-filter-healthy" onclick="setHistoryFilter('healthy')"
+                                class="py-1.5 px-2 rounded-lg text-slate-600 hover:text-emerald-700 transition truncate">
+                            🟢 &gt;70
+                        </button>
+                        <button type="button" id="hist-filter-moderate" onclick="setHistoryFilter('moderate')"
+                                class="py-1.5 px-2 rounded-lg text-slate-600 hover:text-amber-700 transition truncate">
+                            🟡 40-70
+                        </button>
+                        <button type="button" id="hist-filter-avoid" onclick="setHistoryFilter('avoid')"
+                                class="py-1.5 px-2 rounded-lg text-slate-600 hover:text-rose-700 transition truncate">
+                            🔴 &lt;40
+                        </button>
+                    </div>
+
+                    <div id="history-list" class="space-y-2.5 max-h-96 overflow-y-auto text-xs text-slate-600">
                         <!-- Los elementos se cargarán dinámicamente aquí -->
                     </div>
                 </div>
@@ -1320,6 +1349,10 @@
                 altSection.classList.add('hidden');
             }
 
+            if (imgSrc && imgSrc.startsWith('data:image')) {
+                saveHistoryThumbToCache(a, imgSrc);
+            }
+
             document.getElementById('res-summary').textContent = a.summary;
             document.getElementById('result-box').classList.remove('hidden');
 
@@ -1430,14 +1463,187 @@
         }
 
         // ==========================================
-        // HISTORIAL DE ESCANEOS PRO
+        // HISTORIAL DE ESCANEOS PRO (BUSCADOR, FILTROS Y MINIATURAS)
         // ==========================================
+        let currentHistoryFilter = 'all';
+        const HISTORY_THUMBS_STORAGE_KEY = 'nutriscan_history_thumbs_v1';
+
+        function getHistoryThumbCache() {
+            try {
+                const raw = localStorage.getItem(HISTORY_THUMBS_STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        async function saveHistoryThumbToCache(analysisObj, fullDataUrl) {
+            if (!analysisObj || !fullDataUrl) return;
+            try {
+                // Crear miniatura compacta (120x120, calidad 0.65) para ahorrar espacio
+                const thumbDataUrl = await new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const size = 120;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = size;
+                        canvas.height = size;
+                        const ctx = canvas.getContext('2d');
+                        const minSide = Math.min(img.width, img.height);
+                        const sx = Math.max(0, (img.width - minSide) / 2);
+                        const sy = Math.max(0, (img.height - minSide) / 2);
+                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                        resolve(canvas.toDataURL('image/jpeg', 0.65));
+                    };
+                    img.onerror = () => resolve(null);
+                    img.src = fullDataUrl;
+                });
+
+                if (!thumbDataUrl) return;
+
+                const cache = getHistoryThumbCache();
+                const nameKey = (analysisObj.product_name || analysisObj.name || '').trim().toLowerCase();
+                if (!nameKey) return;
+
+                cache[nameKey] = {
+                    thumb: thumbDataUrl,
+                    savedAt: Date.now()
+                };
+
+                // Mantener máximo 40 miniaturas guardadas
+                const keys = Object.keys(cache);
+                if (keys.length > 40) {
+                    keys.sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
+                    for (let i = 0; i < keys.length - 40; i++) {
+                        delete cache[keys[i]];
+                    }
+                }
+
+                localStorage.setItem(HISTORY_THUMBS_STORAGE_KEY, JSON.stringify(cache));
+            } catch (err) {
+                console.warn("No se pudo guardar miniatura en caché:", err);
+            }
+        }
+
+        function getCategoryVisual(categoryText) {
+            const c = (categoryText || '').toLowerCase();
+            if (c.includes('lácte') || c.includes('lacte') || c.includes('leche') || c.includes('queso') || c.includes('yogur') || c.includes('crema')) {
+                return { icon: '🥛', badgeBg: 'bg-sky-100 text-sky-700', label: categoryText || 'Lácteos' };
+            }
+            if (c.includes('bebid') || c.includes('jugo') || c.includes('refresco') || c.includes('agua') || c.includes('café') || c.includes('cafe') || c.includes('té') || c.includes('te')) {
+                return { icon: '🥤', badgeBg: 'bg-cyan-100 text-cyan-700', label: categoryText || 'Bebidas' };
+            }
+            if (c.includes('botan') || c.includes('snack') || c.includes('gallet') || c.includes('papas') || c.includes('dulce') || c.includes('chocolate') || c.includes('fritura')) {
+                return { icon: '🍿', badgeBg: 'bg-amber-100 text-amber-700', label: categoryText || 'Botanas' };
+            }
+            if (c.includes('platill') || c.includes('plato') || c.includes('comida') || c.includes('menú') || c.includes('menu') || c.includes('taco') || c.includes('ensalada')) {
+                return { icon: '🍽️', badgeBg: 'bg-emerald-100 text-emerald-700', label: categoryText || 'Platillos' };
+            }
+            return { icon: '🥗', badgeBg: 'bg-slate-100 text-slate-700', label: categoryText || 'General' };
+        }
+
+        function getHistoryItemThumbnail(item) {
+            if (item && item.image_url) return item.image_url;
+            const cache = getHistoryThumbCache();
+            const nameKey = ((item && item.product_name) || '').trim().toLowerCase();
+            if (nameKey && cache[nameKey] && cache[nameKey].thumb) {
+                return cache[nameKey].thumb;
+            }
+            return null;
+        }
+
+        function setHistoryFilter(filterKey) {
+            currentHistoryFilter = filterKey;
+
+            const config = {
+                all: { id: 'hist-filter-all', activeClass: 'py-1.5 px-2 rounded-lg bg-white text-slate-800 shadow-sm transition truncate' },
+                healthy: { id: 'hist-filter-healthy', activeClass: 'py-1.5 px-2 rounded-lg bg-emerald-600 text-white shadow-sm transition truncate' },
+                moderate: { id: 'hist-filter-moderate', activeClass: 'py-1.5 px-2 rounded-lg bg-amber-500 text-white shadow-sm transition truncate' },
+                avoid: { id: 'hist-filter-avoid', activeClass: 'py-1.5 px-2 rounded-lg bg-rose-600 text-white shadow-sm transition truncate' }
+            };
+
+            const defaultClass = 'py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-800 transition truncate';
+
+            Object.entries(config).forEach(([key, info]) => {
+                const btn = document.getElementById(info.id);
+                if (!btn) return;
+                btn.className = (key === filterKey) ? info.activeClass : defaultClass;
+            });
+
+            renderHistoryList();
+        }
+
+        function renderHistoryList() {
+            const historyList = document.getElementById('history-list');
+            if (!historyList) return;
+
+            if (!userHistoryData || userHistoryData.length === 0) {
+                historyList.innerHTML = `<p class="text-slate-400 text-center py-4">Aún no tienes productos escaneados en tu historial.</p>`;
+                return;
+            }
+
+            const query = (document.getElementById('history-search-input')?.value || '').trim().toLowerCase();
+
+            const filtered = userHistoryData.filter(item => {
+                const score = Number(item.score) || 0;
+                if (currentHistoryFilter === 'healthy' && !(score > 70)) return false;
+                if (currentHistoryFilter === 'moderate' && !(score >= 40 && score <= 70)) return false;
+                if (currentHistoryFilter === 'avoid' && !(score < 40)) return false;
+
+                if (query) {
+                    const nameMatch = (item.product_name || '').toLowerCase().includes(query);
+                    const catMatch = (item.category || '').toLowerCase().includes(query);
+                    const sealsMatch = Array.isArray(item.seals) && item.seals.some(s => String(s).toLowerCase().includes(query));
+                    return nameMatch || catMatch || sealsMatch;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                historyList.innerHTML = `<p class="text-slate-400 text-center py-4">No se encontraron escaneos con ese filtro o búsqueda.</p>`;
+                return;
+            }
+
+            historyList.innerHTML = filtered.map((item) => {
+                const originalIndex = userHistoryData.indexOf(item);
+                const score = Number(item.score) || 0;
+                const scoreColor = score > 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-rose-500';
+                const catVisual = getCategoryVisual(item.category);
+                const thumbSrc = getHistoryItemThumbnail(item);
+
+                const visualBox = thumbSrc
+                    ? `<img src="${thumbSrc}" alt="${item.product_name}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0">`
+                    : `<div class="w-11 h-11 rounded-xl ${catVisual.badgeBg} flex items-center justify-center text-xl shrink-0">${catVisual.icon}</div>`;
+
+                return `
+                    <div onclick="selectHistoryItem(${originalIndex})" class="p-3 bg-slate-50 hover:bg-emerald-50/70 cursor-pointer rounded-2xl border border-slate-100 flex justify-between items-center gap-2.5 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${visualBox}
+                            <div class="min-w-0">
+                                <span class="font-bold text-slate-800 block truncate">${item.product_name}</span>
+                                <p class="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap mt-0.5">
+                                    <span>${catVisual.icon} ${catVisual.label}</span>
+                                    <span>•</span>
+                                    <span>${new Date(item.created_at).toLocaleDateString()}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="px-2 py-1 rounded-lg text-white font-bold text-xs ${scoreColor}">
+                                ${score}/100
+                            </span>
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
         async function loadScanHistory() {
             if (!currentUser || !window.isUserPro) return;
 
             const historySection = document.getElementById('history-section');
             const historyLocked = document.getElementById('history-locked');
-            const historyList = document.getElementById('history-list');
             
             if (historyLocked) historyLocked.classList.add('hidden');
             historySection.classList.remove('hidden');
@@ -1447,7 +1653,7 @@
                 .select('*')
                 .eq('user_id', currentUser.id)
                 .order('created_at', { ascending: false })
-                .limit(10);
+                .limit(20);
 
             if (error) {
                 console.error('Error cargando historial:', error);
@@ -1455,26 +1661,7 @@
             }
 
             userHistoryData = data || [];
-
-            if (userHistoryData.length === 0) {
-                historyList.innerHTML = `<p class="text-slate-400 text-center py-2">Aún no tienes productos escaneados en tu historial.</p>`;
-                return;
-            }
-
-            historyList.innerHTML = userHistoryData.map((item, index) => `
-                <div onclick="selectHistoryItem(${index})" class="p-3 bg-slate-50 hover:bg-emerald-50 cursor-pointer rounded-xl border border-slate-100 flex justify-between items-center transition">
-                    <div>
-                        <span class="font-bold text-slate-800">${item.product_name}</span>
-                        <p class="text-[10px] text-slate-400">${new Date(item.created_at).toLocaleDateString()} - <span class="uppercase">${item.category || ''}</span></p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-1 rounded-lg text-white font-bold text-xs ${item.score > 70 ? 'bg-emerald-500' : item.score > 40 ? 'bg-amber-500' : 'bg-rose-500'}">
-                            ${item.score}/100
-                        </span>
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </div>
-                </div>
-            `).join('');
+            renderHistoryList();
         }
 
         function switchAppTab(tabName) {
@@ -1514,7 +1701,7 @@
             const item = userHistoryData[index];
             if (!item) return;
             switchAppTab('scan');
-            renderAnalysis(item, null);
+            renderAnalysis(item, getHistoryItemThumbnail(item));
         }
 
         let lastAnalyzedProduct = null;
