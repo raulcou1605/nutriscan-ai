@@ -747,6 +747,11 @@
         </div>
     </div>
 
+    <!-- CONTENEDOR DE NOTIFICACIONES FLOTANTES (TOASTS) -->
+    <div id="toast-container" aria-live="polite" aria-atomic="true"
+         class="fixed bottom-20 inset-x-0 z-50 flex flex-col items-center gap-2 px-4 pointer-events-none">
+    </div>
+
     <script>
         const SUPABASE_URL = "https://wintikgwqjkapubzojzl.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndpbnRpa2d3cWprYXB1YnpvanpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1MDY4NjcsImV4cCI6MjExMDA4Mjg2N30.stWdAZkWI1SErIyIUWXsEBZVjGv6pyTfnFryfq-50v0";
@@ -764,6 +769,53 @@
         let imageVersus1 = null;
         let imageVersus2 = null;
 
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) {
+                alert(message);
+                return;
+            }
+
+            const styles = {
+                success: 'bg-slate-900/95 text-white border-emerald-500/60',
+                error: 'bg-rose-950/95 text-rose-50 border-rose-500/60',
+                warning: 'bg-amber-950/95 text-amber-50 border-amber-500/60',
+                info: 'bg-slate-900/95 text-slate-50 border-slate-700/80'
+            };
+
+            const icons = {
+                success: '✅',
+                error: '⚠️',
+                warning: '⚡',
+                info: 'ℹ️'
+            };
+
+            const toastEl = document.createElement('div');
+            toastEl.setAttribute('role', 'status');
+            toastEl.className = `max-w-sm w-full pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-semibold transition-all duration-300 opacity-0 translate-y-3 ${styles[type] || styles.info}`;
+            toastEl.innerHTML = `
+                <span class="text-sm shrink-0">${icons[type] || icons.info}</span>
+                <span class="flex-1 leading-snug">${message}</span>
+            `;
+
+            container.appendChild(toastEl);
+
+            requestAnimationFrame(() => {
+                toastEl.classList.remove('opacity-0', 'translate-y-3');
+                toastEl.classList.add('opacity-100', 'translate-y-0');
+            });
+
+            setTimeout(() => {
+                toastEl.classList.remove('opacity-100', 'translate-y-0');
+                toastEl.classList.add('opacity-0', 'translate-y-3');
+                setTimeout(() => {
+                    if (toastEl.parentNode === container) {
+                        container.removeChild(toastEl);
+                    }
+                }, 300);
+            }, 3200);
+        }
+
         window.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('pro') === 'success') {
@@ -772,7 +824,7 @@
                     await supabaseClient.from('profiles').update({ is_pro: true }).eq('id', session.user.id);
                 }
                 window.history.replaceState({}, document.title, window.location.pathname);
-                alert("¡Suscripción PRO activada con éxito!");
+                showToast("¡Suscripción PRO activada con éxito!", "success");
             }
 
             const { data: { session } } = await supabaseClient.auth.getSession();
@@ -853,7 +905,7 @@
                 .single();
 
             if (fetchError) {
-                alert("No se pudo leer el perfil: " + fetchError.message);
+                showToast("No se pudo leer el perfil: " + fetchError.message, "error");
                 return;
             }
 
@@ -878,7 +930,7 @@
                 }
                 loadHealthPreferences();
             } else {
-                alert("No se pudo eliminar el elemento: " + error.message);
+                showToast("No se pudo eliminar el elemento: " + error.message, "error");
             }
         }
 
@@ -1011,7 +1063,7 @@
                     btn.className = "w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl transition text-xs shadow-md cursor-pointer";
                 }
             } catch (err) {
-                alert(err.message);
+                showToast(err.message, "error");
             }
         }
 
@@ -1124,7 +1176,7 @@
                 
                 loadScanHistory();
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast("Error: " + err.message, "error");
             } finally {
                 stopScanLoading();
             }
@@ -1164,7 +1216,7 @@
 
                 await executeImageAnalysis(compressed, '');
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast("Error: " + err.message, "error");
             }
         }
 
@@ -1227,7 +1279,7 @@
                     loadScanHistory();
                 }
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast("Error: " + err.message, "error");
             } finally {
                 stopScanLoading();
             }
@@ -1298,7 +1350,7 @@
         async function openStripePortal() {
             const session = (await supabaseClient.auth.getSession()).data.session;
             if (!session) {
-                alert("Por favor inicia sesión de nuevo.");
+                showToast("Por favor inicia sesión de nuevo.", "warning");
                 return;
             }
 
@@ -1313,7 +1365,7 @@
             if (data.url) {
                 window.location.href = data.url;
             } else {
-                alert(data.error || 'No se pudo abrir el portal de gestión.');
+                showToast(data.error || 'No se pudo abrir el portal de gestión.', 'error');
             }
         }
 
@@ -1373,7 +1425,7 @@
                     loadHealthPreferences();
                 }
             } else {
-                alert('Error al guardar el perfil de salud.');
+                showToast('Error al guardar el perfil de salud.', 'error');
             }
         }
 
@@ -1500,9 +1552,9 @@
             });
 
             if (error) {
-                alert("Error al agregar al diario: " + error.message);
+                showToast("Error al agregar al diario: " + error.message, "error");
             } else {
-                alert("¡Producto agregado a tu consumo de hoy!");
+                showToast("¡Producto agregado a tu consumo de hoy!", "success");
                 loadDailyLog();
             }
         }
@@ -1637,7 +1689,7 @@
             if (!error) {
                 loadDailyLog();
             } else {
-                alert("No se pudo eliminar el elemento.");
+                showToast("No se pudo eliminar el elemento.", "error");
             }
         }
 
@@ -1647,9 +1699,9 @@
             const { error } = await supabaseClient.from('daily_log').delete().eq('user_id', currentUser.id);
             if (!error) {
                 loadDailyLog();
-                alert("Diario reiniciado con éxito.");
+                showToast("Diario reiniciado con éxito.", "success");
             } else {
-                alert("Error al reiniciar el diario.");
+                showToast("Error al reiniciar el diario.", "error");
             }
         }
 
@@ -1692,7 +1744,7 @@
 
                 document.getElementById('pdf-report-modal').classList.remove('hidden');
             } catch (err) {
-                alert("Error: " + err.message);
+                showToast("Error: " + err.message, "error");
             } finally {
                 stopScanLoading();
             }
@@ -1706,12 +1758,12 @@
             const element = document.getElementById('report-content-printable');
 
             if (!element) {
-                alert("No se encontró el contenido del reporte.");
+                showToast("No se encontró el contenido del reporte.", "error");
                 return;
             }
 
             if (typeof html2pdf === 'undefined') {
-                alert("La librería para exportar PDF no cargó. Recarga la página e intenta de nuevo.");
+                showToast("La librería para exportar PDF no cargó. Recarga la página e intenta de nuevo.", "error");
                 return;
             }
 
@@ -1766,7 +1818,7 @@
                 await html2pdf().from(clone).set(opt).save();
             } catch (err) {
                 console.error("Error al generar PDF:", err);
-                alert("Hubo un error al generar el PDF: " + (err.message || err));
+                showToast("Hubo un error al generar el PDF: " + (err.message || err), "error");
             } finally {
                 if (document.body.contains(wrapper)) {
                     document.body.removeChild(wrapper);
@@ -1917,7 +1969,7 @@
         async function confirmDeleteAccount() {
             const inputVal = (document.getElementById('delete-confirm-input').value || '').trim();
             if (inputVal !== 'ELIMINAR') {
-                alert('Escribe ELIMINAR en mayúsculas para confirmar.');
+                showToast('Escribe ELIMINAR en mayúsculas para confirmar.', 'warning');
                 return;
             }
 
@@ -1949,10 +2001,10 @@
                 }
 
                 await supabaseClient.auth.signOut();
-                alert('Tu cuenta y datos asociados han sido eliminados.');
+                showToast('Tu cuenta y datos asociados han sido eliminados.', 'info');
                 window.location.reload();
             } catch (err) {
-                alert('Error: ' + err.message);
+                showToast('Error: ' + err.message, 'error');
                 btn.disabled = false;
                 btn.textContent = 'Confirmar eliminación';
             }
