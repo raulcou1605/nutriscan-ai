@@ -1659,21 +1659,36 @@
                 return;
             }
 
-            // Evaluar SOLO sobre ingredientes reportados en "harmful", sellos o descripción explícita,
-            // evitando falsos positivos por coincidencia parcial o menciones de ausencia/negación.
+            // 1) Evaluar primero sobre campos estructurados de alergias/ingredientes si el backend los envía
+            const structuredAllergenFields = [
+                ...(Array.isArray(analysisObj.allergens) ? analysisObj.allergens : []),
+                ...(Array.isArray(analysisObj.detected_allergens) ? analysisObj.detected_allergens : []),
+                ...(Array.isArray(analysisObj.allergen_alerts) ? analysisObj.allergen_alerts : []),
+                ...(Array.isArray(analysisObj.blocked_ingredients_found) ? analysisObj.blocked_ingredients_found : [])
+            ];
+
+            // 2) En texto libre, evaluar SOLO sobre ingredientes marcados como dañinos/riesgosos ("harmful")
+            // y sellos ("seals"). NO disparar por el "summary" general ni por "benefits", ya que la IA suele
+            // mencionar allí recomendaciones o ausencias (ej. "apto si evitas harinas o cacahuate").
             const harmfulItems = Array.isArray(analysisObj.harmful) ? analysisObj.harmful : [];
-            const nonEmptyHarmful = harmfulItems.filter(h => {
+            const realHarmfulItems = harmfulItems.filter(h => {
                 const n = normalizeSearchText(h?.name || '');
                 const d = normalizeSearchText(h?.damage || '');
-                return n && !n.includes('sin alertas criticas') && !d.includes('datos basicos obtenidos desde open food facts');
+                return (
+                    n &&
+                    !n.includes('sin alertas criticas') &&
+                    !n.includes('ningun') &&
+                    !n.includes('ninguno') &&
+                    !d.includes('datos basicos obtenidos desde open food facts') &&
+                    !d.includes('no se detectan')
+                );
             });
 
-            const textParts = [
-                analysisObj.summary || '',
+            const harmfulText = normalizeSearchText([
+                ...structuredAllergenFields.map(item => typeof item === 'string' ? item : `${item?.name || ''} ${item?.detail || ''} ${item?.reason || ''}`),
                 ...(Array.isArray(analysisObj.seals) ? analysisObj.seals : []),
-                ...nonEmptyHarmful.map(h => `${h.name || ''} ${h.damage || ''}`)
-            ];
-            const searchableText = normalizeSearchText(textParts.join(' '));
+                ...realHarmfulItems.map(h => `${h.name || ''} ${h.damage || ''}`)
+            ].join(' '));
 
             const matches = [];
             blockedTerms.forEach(term => {
@@ -1691,10 +1706,9 @@
                     variants.push('lactosa', 'lacteo', 'lacteos', 'leche');
                 }
 
-                const matchedVariant = variants.find(v => containsTermWord(searchableText, v));
+                const matchedVariant = variants.find(v => containsTermWord(harmfulText, v));
                 if (matchedVariant) {
-                    // Verificar que la oración/frase no diga explícitamente que NO contiene o está libre de ese término
-                    const clauses = searchableText.split(/[.;!\n]+/);
+                    const clauses = harmfulText.split(/[.;!\n]+/);
                     const relevantClauses = clauses.filter(cl => variants.some(v => containsTermWord(cl, v)));
                     const explicitAbsence = relevantClauses.some(cl =>
                         containsTermWord(cl, 'sin') ||
@@ -1702,7 +1716,9 @@
                         containsTermWord(cl, 'libre de') ||
                         containsTermWord(cl, 'ausencia') ||
                         containsTermWord(cl, 'no se detectan') ||
-                        containsTermWord(cl, 'no tiene')
+                        containsTermWord(cl, 'no tiene') ||
+                        containsTermWord(cl, 'no aplica') ||
+                        containsTermWord(cl, 'no presenta')
                     );
 
                     if (explicitAbsence) {
