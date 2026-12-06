@@ -2331,27 +2331,64 @@
             }
         }
 
-        function detectSupermarketAisle(categoryText, productNameText) {
-            const combined = `${categoryText || ''} ${productNameText || ''}`.toLowerCase();
+        function normalizeSearchText(str) {
+            return String(str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
 
-            if (combined.includes('verdura') || combined.includes('fruta') || combined.includes('orgánic') || combined.includes('organico') || combined.includes('ensalada') || combined.includes('aguacate') || combined.includes('manzana')) {
+        function detectSupermarketAisle(categoryText, productNameText) {
+            const nameNorm = normalizeSearchText(productNameText);
+            const catNorm = normalizeSearchText(categoryText);
+            const combined = `${nameNorm} ${catNorm}`;
+
+            const cerealAndGrainKeywords = [
+                'cereal', 'cereales', 'hojuela', 'hojuelas', 'choco crujiente', 'choco krispis',
+                'zucaritas', 'corn flakes', 'bran flakes', 'granola', 'avena', 'muesli',
+                'arroz inflado', 'trigo inflado', 'maiz inflado', 'choco', 'cacao'
+            ];
+            const isDrinkKeywordInName = [
+                'bebida', 'jugo', 'nectar', 'refresco', 'soda', 'agua mineral', 'agua natural',
+                'te helado', 'cafe frio', 'batido liquido', 'leche liquida'
+            ].some(kw => nameNorm.includes(kw));
+
+            // 1. Cereales, granos y snacks antes que bebidas para evitar falsos positivos (ej. "Nesquik Choco Crujiente")
+            if (
+                cerealAndGrainKeywords.some(kw => combined.includes(kw)) &&
+                !(nameNorm.includes('nesquik') && !nameNorm.includes('cereal') && !nameNorm.includes('hojuela') && !nameNorm.includes('crujiente') && catNorm.includes('bebid'))
+            ) {
+                if (combined.includes('botan') || combined.includes('snack') || combined.includes('papas') || combined.includes('fritura') || combined.includes('gallet')) {
+                    return { key: 'snacks_cereales', title: '🥜 Pasillo 6 · Granos, Cereales y Snacks' };
+                }
+                return { key: 'cereales_desayuno', title: '🥣 Pasillo 6 · Cereales, Avena y Granos de Desayuno' };
+            }
+
+            // 2. Frutas y verduras frescas
+            if (['verdura', 'fruta', 'organic', 'ensalada', 'aguacate', 'manzana', 'platano', 'banana', 'jitomate', 'tomate', 'zanahoria', 'brocoli', 'espinaca'].some(kw => combined.includes(kw))) {
                 return { key: 'frutas_verduras', title: '🥦 Pasillo 1 · Frutas y Verduras Frescas' };
             }
-            if (combined.includes('lácte') || combined.includes('lacte') || combined.includes('leche') || combined.includes('queso') || combined.includes('yogur') || combined.includes('crema') || combined.includes('refrigerad')) {
+
+            // 3. Lácteos y refrigerados
+            if (['lacteo', 'leche', 'queso', 'yogur', 'yogurt', 'crema', 'mantequilla', 'kefir', 'refrigerad'].some(kw => combined.includes(kw)) && !nameNorm.includes('cereal')) {
                 return { key: 'lacteos_frescos', title: '🥛 Pasillo 2 · Lácteos y Refrigerados' };
             }
-            if (combined.includes('carne') || combined.includes('pollo') || combined.includes('pescado') || combined.includes('atún') || combined.includes('atun') || combined.includes('huevo') || combined.includes('proteín') || combined.includes('proteina')) {
+
+            // 4. Carnes, aves y proteínas
+            if (['carne', 'pollo', 'pescado', 'atun', 'salmon', 'huevo', 'proteina', 'pavo', 'res', 'cerdo'].some(kw => combined.includes(kw))) {
                 return { key: 'proteinas_carnes', title: '🥩 Pasillo 3 · Carnes, Aves y Proteínas' };
             }
-            if (combined.includes('bebid') || combined.includes('agua') || combined.includes('té') || combined.includes('te ') || combined.includes('café') || combined.includes('cafe') || combined.includes('jugo')) {
+
+            // 5. Bebidas e hidratación (solo si no se clasificó como cereal/lácteo/comida)
+            if (isDrinkKeywordInName || ['bebida', 'agua', ' te ', 'cafe', 'jugo', 'refresco', 'isotonic', 'electrolit'].some(kw => ` ${catNorm} `.includes(kw))) {
                 return { key: 'bebidas_hidratacion', title: '💧 Pasillo 4 · Bebidas e Hidratación' };
             }
-            if (combined.includes('platill') || combined.includes('plato') || combined.includes('menú') || combined.includes('menu') || combined.includes('comida') || combined.includes('preparad')) {
+
+            // 6. Comidas preparadas / platillos
+            if (['platillo', 'plato', 'menu', 'comida', 'preparad', 'taco', 'enchilada', 'sopa', 'caldo'].some(kw => combined.includes(kw))) {
                 return { key: 'comidas_listas', title: '🍽️ Pasillo 5 · Comidas Preparadas y Delicatessen' };
             }
-            if (combined.includes('botan') || combined.includes('snack') || combined.includes('semilla') || combined.includes('nuez') || combined.includes('almendra') || combined.includes('avena') || combined.includes('cereal')) {
-                return { key: 'snacks_cereales', title: '🥜 Pasillo 6 · Granos, Avena y Snacks Saludables' };
-            }
+
             return { key: 'despensa_basica', title: '🫙 Pasillo 7 · Despensa Básica y Abarrotes' };
         }
 
