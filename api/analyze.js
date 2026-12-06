@@ -50,9 +50,15 @@ module.exports = async function handler(req, res) {
             profile = newProfile;
         }
 
-        const { imageBase64, mimeType, healthProfile, scanMode, dishName } = req.body;
-        if (!imageBase64) {
-            return res.status(400).json({ error: 'No se proporcionó ninguna imagen.' });
+        const { imageBase64, mimeType, healthProfile, scanMode, dishName, productName, category, offContext } = req.body;
+        const cleanProductName = typeof productName === 'string' ? productName.trim() : '';
+        const cleanCategory = typeof category === 'string' ? category.trim() : '';
+        const cleanOffContext = typeof offContext === 'string' ? offContext.trim() : '';
+        const hasImage = Boolean(imageBase64);
+        const hasTextProduct = Boolean(cleanProductName || cleanOffContext);
+
+        if (!hasImage && !hasTextProduct) {
+            return res.status(400).json({ error: 'No se proporcionó ninguna imagen ni datos del producto.' });
         }
 
         if (scanMode === 'dish' && !profile.is_pro) {
@@ -90,6 +96,8 @@ module.exports = async function handler(req, res) {
                 ? ` El usuario indica que el platillo es: "${cleanDishName}". Usa este nombre como referencia principal para identificar los ingredientes tradicionales, preparación típica y valores nutricionales reales, complementándolo con lo que se observa en la imagen (porción, acompañamientos, salsas o cobertura).`
                 : '';
             analysisGoalText = `Analiza este plato de comida preparado o menú de restaurante.${dishHint} Estima visualmente las porciones, calorías aproximadas y distribución de macronutrientes.`;
+        } else if (!hasImage && hasTextProduct) {
+            analysisGoalText = `Analiza este producto alimenticio empacado a partir de sus datos de catálogo y nutrición (sin fotografía): Nombre="${cleanProductName}", Categoría="${cleanCategory || 'Producto Empacado'}", Datos nutricionales/contexto="${cleanOffContext}". Usa el mismo criterio estricto de puntuación (0 a 100) que usarías al ver su etiqueta en foto: penaliza alto sodio/sal, salsas botaneras/ultraprocesadas, azúcares añadidos y grasas saturadas.`;
         } else {
             analysisGoalText = `Analiza esta etiqueta o producto alimenticio empacado.`;
         }
@@ -111,21 +119,10 @@ module.exports = async function handler(req, res) {
             proAlternativesInstruction = `\n  "alternatives": [],`;
         }
 
-        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${groqApiKey}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                model: 'qwen/qwen3.8-27b',
-                messages: [
-                    {
-                        role: 'user',
-                        content: [
-                            {
-                                type: 'text',
-                                text: `${analysisGoalText} Devuelve EXCLUSIVAMENTE un objeto JSON válido (sin texto adicional, sin bloques de código markdown como \`\`\`) con esta estructura exacta:
+        const userContentParts = [
+            {
+                type: 'text',
+                text: `${analysisGoalText} Devuelve EXCLUSIVAMENTE un objeto JSON válido (sin texto adicional, sin bloques de código markdown como \`\`\`) con esta estructura exacta:
 {
   "name": "Nombre del producto",
   "category": "Categoría (ej. Ultraprocesado, Saludable, Bebida)",
@@ -137,17 +134,33 @@ module.exports = async function handler(req, res) {
   "benefits": [{"text": "Punto favorable"}],${proAlternativesInstruction}
   "summary": "Resumen breve del análisis general."
 }${personalizationPrompt}`
-                            },
-                            {
-                                type: 'image_url',
-                                image_url: {
-                                    url: `data:${mimeType || 'image/jpeg'};base64,${imageBase64}`
-                                }
-                            }
-                        ]
+            }
+        ];
+
+        if (hasImage) {
+            userContentParts.push({
+                type: 'image_url',
+                image_url: {
+                    url: `data:${mimeType || 'image/jpeg'};base64,${imageBase64}`
+                }
+            });
+        }
+
+        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${groqApiKey}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                model: 'qwen/qwen3.8-27b',
+                messages: [
+                    {
+                        role: 'user',
+                        content: userContentParts
                     }
                 ],
-                temperature: 0.2,
+                temperature: 0.1,
                 max_tokens: 900
             })
         });
