@@ -200,7 +200,7 @@
                     <!-- Vista para usuarios GRATUITOS -->
                     <div id="health-pro-locked" class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
                         Configura alergias, diabetes, hipertensión u objetivos físicos para recibir alertas personalizadas en cada escaneo. 
-                        <button onclick="window.location.href=STRIPE_LINK" class="text-emerald-600 font-semibold underline ml-1">Desbloquear con PRO</button>
+                        <button type="button" onclick="subscribePRO()" class="text-emerald-600 font-semibold underline ml-1">Desbloquear con PRO</button>
                     </div>
 
                     <!-- Formulario activo para usuarios PRO -->
@@ -1041,8 +1041,25 @@
             document.getElementById('result-box').scrollIntoView({ behavior: 'smooth' });
         }
 
+        function getStripePaymentUrl() {
+            const baseUrl = STRIPE_LINK;
+            const params = new URLSearchParams();
+
+            if (currentUser?.email) {
+                params.set('prefilled_email', currentUser.email);
+            }
+            if (currentUser?.id) {
+                params.set('client_reference_id', currentUser.id);
+            }
+
+            const queryString = params.toString();
+            if (!queryString) return baseUrl;
+
+            return `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}${queryString}`;
+        }
+
         function subscribePRO() {
-            window.location.href = STRIPE_LINK;
+            window.location.href = getStripePaymentUrl();
         }
 
         async function openStripePortal() {
