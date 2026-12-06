@@ -661,56 +661,51 @@
             const file = event.target.files[0];
             if (!file) return;
 
-            const reader = new FileReader();
-            reader.onload = async function() {
-                const base64String = reader.result.split(',')[1];
-                
-                document.getElementById('res-img').src = reader.result;
-                document.getElementById('loading').classList.remove('hidden');
-                document.getElementById('result-box').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('result-box').classList.add('hidden');
+
+            try {
+                const compressed = await compressImageFile(file, 1024, 0.75);
+                document.getElementById('res-img').src = compressed.dataUrl;
 
                 const session = (await supabaseClient.auth.getSession()).data.session;
                 const token = session?.access_token;
 
-                try {
-                    const response = await fetch('/api/analyze', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: JSON.stringify({ 
-                            imageBase64: base64String, 
-                            mimeType: file.type,
-                            healthProfile: (window.isUserPro || false) ? userHealthProfile : null,
-                            scanMode: currentScanMode 
-                        })
-                    });
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        imageBase64: compressed.base64,
+                        mimeType: compressed.mime,
+                        healthProfile: (window.isUserPro || false) ? userHealthProfile : null,
+                        scanMode: currentScanMode
+                    })
+                });
 
-                    const data = await response.json();
+                const data = await response.json();
 
-                    if (response.status === 429) {
-                        document.getElementById('paywall-modal').classList.remove('hidden');
-                        document.getElementById('loading').classList.add('hidden');
-                        return;
-                    }
-
-                    if (!response.ok) throw new Error(data.error || 'Error al analizar');
-
-                    renderAnalysis(data.analysis, reader.result);
-
-                    if (!data.is_pro) {
-                        document.getElementById('status-badge').textContent = `Escaneos de hoy: ${3 - data.scans_today} restantes`;
-                    } else {
-                        loadScanHistory();
-                    }
-                } catch (err) {
-                    alert("Error: " + err.message);
-                } finally {
-                    document.getElementById('loading').classList.add('hidden');
+                if (response.status === 429) {
+                    document.getElementById('paywall-modal').classList.remove('hidden');
+                    return;
                 }
-            };
-            reader.readAsDataURL(file);
+
+                if (!response.ok) throw new Error(data.error || 'Error al analizar');
+
+                renderAnalysis(data.analysis, compressed.dataUrl);
+
+                if (!data.is_pro) {
+                    document.getElementById('status-badge').textContent = `Escaneos de hoy: ${3 - data.scans_today} restantes`;
+                } else {
+                    loadScanHistory();
+                }
+            } catch (err) {
+                alert("Error: " + err.message);
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
         }
 
         function renderAnalysis(a, imgSrc) {
