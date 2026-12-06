@@ -310,6 +310,49 @@
                         <button type="button" onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline shrink-0">Reiniciar Día</button>
                     </div>
 
+                    <!-- RESUMEN VISUAL: ANILLO DE PROMEDIO, SELLOS EVITADOS Y META DIARIA -->
+                    <div id="daily-progress-summary" class="bg-gradient-to-br from-slate-50 via-emerald-50/40 to-teal-50/50 p-4 rounded-2xl border border-slate-200/80 space-y-4">
+                        <div class="flex items-center gap-4">
+                            <!-- Anillo circular SVG -->
+                            <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                                <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+                                    <circle cx="50" cy="50" r="40" fill="none" stroke="#e2e8f0" stroke-width="10" />
+                                    <circle id="daily-score-ring" cx="50" cy="50" r="40" fill="none" stroke="#10b981" stroke-width="10"
+                                            stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                                            style="transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;" />
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                    <span id="daily-avg-value" class="text-xl font-extrabold text-slate-900 leading-none">--</span>
+                                    <span class="text-[10px] font-bold text-slate-400 mt-0.5">/100</span>
+                                </div>
+                            </div>
+
+                            <!-- Métricas laterales -->
+                            <div class="flex-1 min-w-0 space-y-2">
+                                <div>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Promedio Nutricional del Día</span>
+                                    <p id="daily-avg-label" class="text-xs font-bold text-emerald-700">Sin registros aún</p>
+                                </div>
+
+                                <div class="bg-white/90 px-3 py-2 rounded-xl border border-emerald-100 flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-semibold text-slate-600">🛡️ Sellos evitados</span>
+                                    <span id="daily-seals-avoided" class="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Meta diaria visual de comidas saludables -->
+                        <div class="space-y-1.5 pt-1 border-t border-slate-200/70">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span id="daily-goal-text" class="font-bold text-slate-700">0 de 4 comidas saludables hoy</span>
+                                <span id="daily-goal-pct" class="font-bold text-emerald-600">0%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                <div id="daily-goal-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="daily-items-list" class="space-y-2 max-h-80 overflow-y-auto text-xs text-slate-600">
                         <!-- Se cargan dinámicamente -->
                     </div>
@@ -1339,6 +1382,91 @@
             }
         }
 
+        function updateDailyProgressUI(items) {
+            const ringEl = document.getElementById('daily-score-ring');
+            const avgValueEl = document.getElementById('daily-avg-value');
+            const avgLabelEl = document.getElementById('daily-avg-label');
+            const sealsAvoidedEl = document.getElementById('daily-seals-avoided');
+            const goalTextEl = document.getElementById('daily-goal-text');
+            const goalPctEl = document.getElementById('daily-goal-pct');
+            const goalBarEl = document.getElementById('daily-goal-bar');
+
+            if (!ringEl || !avgValueEl) return;
+
+            const circumference = 2 * Math.PI * 40; // r = 40 -> ~251.33
+            ringEl.style.strokeDasharray = circumference.toFixed(1);
+
+            const dailyGoalTarget = 4;
+
+            if (!items || items.length === 0) {
+                avgValueEl.textContent = '--';
+                avgLabelEl.textContent = 'Sin registros aún';
+                avgLabelEl.className = 'text-xs font-bold text-slate-500';
+                ringEl.style.stroke = '#cbd5e1';
+                ringEl.style.strokeDashoffset = circumference.toFixed(1);
+                if (sealsAvoidedEl) sealsAvoidedEl.textContent = '0';
+                if (goalTextEl) goalTextEl.textContent = `0 de ${dailyGoalTarget} comidas saludables hoy`;
+                if (goalPctEl) goalPctEl.textContent = '0%';
+                if (goalBarEl) goalBarEl.style.width = '0%';
+                return;
+            }
+
+            const validScores = items
+                .map(i => Number(i.score))
+                .filter(n => !Number.isNaN(n));
+
+            const avgScore = validScores.length > 0
+                ? Math.round(validScores.reduce((acc, v) => acc + v, 0) / validScores.length)
+                : 0;
+
+            const clampedScore = Math.max(0, Math.min(100, avgScore));
+            const offset = circumference - (clampedScore / 100) * circumference;
+
+            avgValueEl.textContent = `${clampedScore}`;
+            ringEl.style.strokeDashoffset = offset.toFixed(1);
+
+            if (clampedScore >= 70) {
+                ringEl.style.stroke = '#10b981';
+                avgLabelEl.textContent = '¡Excelente balance!';
+                avgLabelEl.className = 'text-xs font-bold text-emerald-700';
+            } else if (clampedScore >= 40) {
+                ringEl.style.stroke = '#f59e0b';
+                avgLabelEl.textContent = 'Balance moderado';
+                avgLabelEl.className = 'text-xs font-bold text-amber-600';
+            } else {
+                ringEl.style.stroke = '#f43f5e';
+                avgLabelEl.textContent = 'Puede mejorar hoy';
+                avgLabelEl.className = 'text-xs font-bold text-rose-600';
+            }
+
+            // Estimación de sellos evitados por comida saludable (hasta 3 sellos evitados por elección >= 70)
+            const sealsAvoided = items.reduce((sum, item) => {
+                const s = Number(item.score) || 0;
+                const sealsCount = Array.isArray(item.seals) ? item.seals.length : 0;
+                if (s >= 70 && sealsCount === 0) return sum + 3;
+                if (s >= 70) return sum + Math.max(1, 3 - sealsCount);
+                return sum;
+            }, 0);
+
+            if (sealsAvoidedEl) {
+                sealsAvoidedEl.textContent = `${sealsAvoided}`;
+            }
+
+            const healthyMeals = items.filter(i => (Number(i.score) || 0) >= 70).length;
+            const cappedMeals = Math.min(healthyMeals, dailyGoalTarget);
+            const goalPct = Math.round((cappedMeals / dailyGoalTarget) * 100);
+
+            if (goalTextEl) {
+                goalTextEl.textContent = `${healthyMeals} de ${dailyGoalTarget} comidas saludables hoy`;
+            }
+            if (goalPctEl) {
+                goalPctEl.textContent = `${goalPct}%`;
+            }
+            if (goalBarEl) {
+                goalBarEl.style.width = `${goalPct}%`;
+            }
+        }
+
         async function loadDailyLog() {
             if (!currentUser || !window.isUserPro) return;
 
@@ -1358,6 +1486,8 @@
                 console.error("Error cargando diario:", error);
                 return;
             }
+
+            updateDailyProgressUI(data || []);
 
             if (!data || data.length === 0) {
                 listEl.innerHTML = `<p class="text-slate-400 text-center py-2">No tienes alimentos registrados en tu consumo de hoy.</p>`;
