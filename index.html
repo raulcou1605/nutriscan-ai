@@ -281,6 +281,44 @@
                     📊 Generar Reporte y Recomendaciones en PDF
                 </button>
             </div>
+            <!-- SECCIÓN DE MI CUENTA (CORREO, CAMBIAR CONTRASEÑA Y ELIMINAR CUENTA) -->
+            <div id="account-settings-section" class="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 text-left">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                        👤 Mi Cuenta y Seguridad
+                    </h3>
+                    <span id="account-plan-badge" class="text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">FREE</span>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Correo electrónico registrado</span>
+                    <span id="account-email-display" class="text-xs font-semibold text-slate-800 break-all">Cargando...</span>
+                </div>
+
+                <!-- Cambiar contraseña -->
+                <form id="change-password-form" onsubmit="handleChangePassword(event)" class="space-y-2.5 pt-1">
+                    <label for="new-password-input" class="block text-xs font-semibold text-slate-700">Cambiar contraseña</label>
+                    <input type="password" id="new-password-input" minlength="6" required placeholder="Nueva contraseña (mínimo 6 caracteres)"
+                           class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="password" id="confirm-password-input" minlength="6" required placeholder="Confirmar nueva contraseña"
+                           class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="submit" id="change-password-btn"
+                            class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl transition text-xs">
+                        Actualizar contraseña
+                    </button>
+                    <p id="password-feedback" class="text-xs hidden"></p>
+                </form>
+
+                <!-- Eliminar cuenta -->
+                <div class="pt-3 border-t border-slate-100 space-y-2">
+                    <p class="text-[11px] text-slate-500">Eliminar tu cuenta borrará tu perfil, historial y diario en la app.</p>
+                    <button type="button" onclick="openDeleteAccountModal()"
+                            class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold py-2.5 rounded-xl transition text-xs">
+                        🗑️ Eliminar cuenta
+                    </button>
+                </div>
+            </div>
+
             <!-- GESTIÓN DE SUSCRIPCIÓN EN STRIPE (AL FINAL, SOLO PRO) -->
             <div id="stripe-manage-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-center hidden">
                 <button onclick="openStripePortal()" class="text-xs text-rose-500 font-medium hover:underline">
@@ -317,6 +355,29 @@
                     Analizar Platillo
                 </button>
                 <button onclick="cancelDishAnalysis()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl transition text-xs">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR CUENTA -->
+    <div id="delete-account-modal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white max-w-sm w-full p-6 rounded-2xl space-y-4 shadow-2xl text-left">
+            <div>
+                <h3 class="text-base font-bold text-rose-600">⚠️ Eliminar cuenta</h3>
+                <p class="text-xs text-slate-600 mt-1">Esta acción eliminará tus datos guardados en NutriScan AI y cerrará tu sesión. Escribe <strong>ELIMINAR</strong> para confirmar.</p>
+            </div>
+            <input type="text" id="delete-confirm-input" placeholder="Escribe ELIMINAR"
+                   class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <div class="flex gap-2">
+                <button type="button" id="confirm-delete-account-btn" onclick="confirmDeleteAccount()"
+                        class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-md">
+                    Confirmar eliminación
+                </button>
+                <button type="button" onclick="closeDeleteAccountModal()"
+                        class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl transition text-xs">
                     Cancelar
                 </button>
             </div>
@@ -527,6 +588,8 @@
                     loadScanHistory();
                 }
             }
+
+            updateAccountInfoUI();
         }
 
         async function logout() {
@@ -1154,6 +1217,120 @@
                 }
                 alert("Hubo un error al generar el PDF.");
             });
+        }
+
+        // ==========================================
+        // MI CUENTA: VER CORREO, CONTRASEÑA Y ELIMINAR
+        // ==========================================
+        function updateAccountInfoUI() {
+            const emailEl = document.getElementById('account-email-display');
+            const badgeEl = document.getElementById('account-plan-badge');
+            if (emailEl) {
+                emailEl.textContent = (currentUser && currentUser.email) ? currentUser.email : 'No disponible';
+            }
+            if (badgeEl) {
+                if (window.isUserPro) {
+                    badgeEl.textContent = 'PRO';
+                    badgeEl.className = 'text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold';
+                } else {
+                    badgeEl.textContent = 'FREE';
+                    badgeEl.className = 'text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold';
+                }
+            }
+        }
+
+        async function handleChangePassword(event) {
+            event.preventDefault();
+            const newPass = document.getElementById('new-password-input').value;
+            const confirmPass = document.getElementById('confirm-password-input').value;
+            const feedbackEl = document.getElementById('password-feedback');
+            const btn = document.getElementById('change-password-btn');
+
+            feedbackEl.classList.remove('hidden', 'text-emerald-600', 'text-rose-600');
+
+            if (newPass.length < 6) {
+                feedbackEl.textContent = 'La contraseña debe tener al menos 6 caracteres.';
+                feedbackEl.classList.add('text-rose-600');
+                return;
+            }
+
+            if (newPass !== confirmPass) {
+                feedbackEl.textContent = 'Las contraseñas no coinciden.';
+                feedbackEl.classList.add('text-rose-600');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Actualizando...';
+
+            try {
+                const { error } = await supabaseClient.auth.updateUser({ password: newPass });
+                if (error) throw error;
+
+                document.getElementById('new-password-input').value = '';
+                document.getElementById('confirm-password-input').value = '';
+                feedbackEl.textContent = '¡Contraseña actualizada con éxito!';
+                feedbackEl.classList.add('text-emerald-600');
+            } catch (err) {
+                feedbackEl.textContent = 'Error al cambiar contraseña: ' + err.message;
+                feedbackEl.classList.add('text-rose-600');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Actualizar contraseña';
+            }
+        }
+
+        function openDeleteAccountModal() {
+            document.getElementById('delete-confirm-input').value = '';
+            document.getElementById('delete-account-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteAccountModal() {
+            document.getElementById('delete-account-modal').classList.add('hidden');
+        }
+
+        async function confirmDeleteAccount() {
+            const inputVal = (document.getElementById('delete-confirm-input').value || '').trim();
+            if (inputVal !== 'ELIMINAR') {
+                alert('Escribe ELIMINAR en mayúsculas para confirmar.');
+                return;
+            }
+
+            const btn = document.getElementById('confirm-delete-account-btn');
+            btn.disabled = true;
+            btn.textContent = 'Eliminando...';
+
+            try {
+                const session = (await supabaseClient.auth.getSession()).data.session;
+                const token = session?.access_token;
+
+                const response = await fetch('/api/delete-account', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (!response.ok && response.status !== 404) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error || 'No se pudo completar la eliminación de la cuenta.');
+                }
+
+                if (response.status === 404 && currentUser) {
+                    await supabaseClient.from('daily_log').delete().eq('user_id', currentUser.id);
+                    await supabaseClient.from('scan_history').delete().eq('user_id', currentUser.id);
+                    await supabaseClient.from('profiles').delete().eq('id', currentUser.id);
+                }
+
+                await supabaseClient.auth.signOut();
+                alert('Tu cuenta y datos asociados han sido eliminados.');
+                window.location.reload();
+            } catch (err) {
+                alert('Error: ' + err.message);
+                btn.disabled = false;
+                btn.textContent = 'Confirmar eliminación';
+            }
         }
     </script>
 </body>
