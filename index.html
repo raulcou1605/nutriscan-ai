@@ -3040,6 +3040,67 @@
             return { product: best, matchedBy: 'text', code: best.code || '' };
         }
 
+        function normalizeScoreValue(rawScore) {
+            const num = Number(rawScore);
+            if (!Number.isFinite(num)) return null;
+            return Math.max(5, Math.min(98, Math.round(num)));
+        }
+
+        function findMatchingHistoryScore(productName, category) {
+            if (!Array.isArray(userHistoryData) || userHistoryData.length === 0) return null;
+            const targetName = normalizeSearchText(productName);
+            const targetCat = normalizeSearchText(category);
+
+            const exactOrPartial = userHistoryData.find(item => {
+                const histName = normalizeSearchText(item.product_name);
+                if (!histName || !targetName) return false;
+                return histName === targetName || histName.includes(targetName) || targetName.includes(histName);
+            });
+            if (exactOrPartial && Number.isFinite(Number(exactOrPartial.score))) {
+                return { score: normalizeScoreValue(exactOrPartial.score), source: 'historial de foto IA' };
+            }
+
+            if (targetCat) {
+                const sameCat = userHistoryData.find(item => normalizeSearchText(item.category) === targetCat);
+                if (sameCat && Number.isFinite(Number(sameCat.score))) {
+                    return { score: normalizeScoreValue(sameCat.score), source: 'categoría previa con IA' };
+                }
+            }
+            return null;
+        }
+
+        async function analyzeOFFProductWithAI(offProduct, fullName, category, summaryContext) {
+            const session = (await supabaseClient.auth.getSession()).data?.session;
+            const token = session?.access_token;
+            if (!token) return null;
+
+            const response = await fetch('/api/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    productName: fullName,
+                    category,
+                    offContext: summaryContext,
+                    healthProfile: (window.isUserPro || false) ? userHealthProfile : null,
+                    scanMode: 'product'
+                })
+            });
+
+            if (!response.ok) return null;
+            const data = await response.json();
+            if (!data || !data.analysis) return null;
+
+            return {
+                ...data.analysis,
+                product_name: data.analysis.product_name || fullName,
+                category: data.analysis.category || category,
+                score: normalizeScoreValue(data.analysis.score) ?? 60
+            };
+        }
+
         function buildNutriScanAnalysisFromOFF(offProduct, searchTerm) {
             const prodName = (
                 offProduct.product_name_es ||
@@ -3062,21 +3123,47 @@
             const fiber = Number(nutriments.fiber_100g ?? nutriments.fiber ?? NaN);
             const proteins = Number(nutriments.proteins_100g ?? nutriments.proteins ?? NaN);
 
-            const nutriscoreGrade = String(offProduct.nutriscore_grade || '').toLowerCase();
-            const gradeToScore = { a: 88, b: 76, c: 62, d: 44, e: 28 };
-            let score = gradeToScore[nutriscoreGrade] ?? 72;
+            const rawCategories = String(offProduct.categories || '').split(',').map(c => c.trim()).filter(Boolean);
+            const category = rawCategories[rawCategories.length - 1] || offProduct.categories_old || 'Producto Empacado';
+            const imageUrl = offProduct.image_front_small_url || offProduct.image_url || null;
 
-            if (!nutriscoreGrade) {
-                if (Number.isFinite(sugars) && sugars > 15) score -= 18;
-                else if (Number.isFinite(sugars) && sugars <= 5) score += 8;
+            // 1. Priorizar coherencia con el historial real de escaneo por foto IA del usuario
+            const historyMatch = findMatchingHistoryScore(fullName, category);
 
-                if (Number.isFinite(salt) && salt > 1.5) score -= 15;
-                if (Number.isFinite(satFat) && satFat > 5) score -= 12;
-                if (Number.isFinite(fiber) && fiber >= 3) score += 6;
-                if (Number.isFinite(proteins) && proteins >= 8) score += 6;
+            // 2. Si no hay historial coincidente, calcular puntaje nutricional estricto (base 60 neutral, penalizando sodio/azúcares/grasas)
+            let score = historyMatch ? historyMatch.score : 60;
+            let scoreOrigin = historyMatch ? historyMatch.source : 'cálculo nutricional base';
+
+            if (!historyMatch) {
+                let adj = 0;
+                if (Number.isFinite(sugars)) {
+                    if (sugars > 15) adj -= 18;
+                    else if (sugars > 8) adj -= 10;
+                    else if (sugars <= 5) adj += 6;
+                }
+                if (Number.isFinite(salt)) {
+                    if (salt > 2.5) adj -= 18;
+                    else if (salt > 1.2) adj -= 12;
+                    else if (salt > 0.6) adj -= 5;
+                } else if (Number.isFinite(sodium)) {
+                    if (sodium > 1.0) adj -= 18;
+                    else if (sodium > 0.48) adj -= 12;
+                }
+                if (Number.isFinite(satFat)) {
+                    if (satFat > 6) adj -= 12;
+                    else if (satFat > 3) adj -= 6;
+                }
+                if (Number.isFinite(fiber) && fiber >= 3) adj += 5;
+                if (Number.isFinite(proteins) && proteins >= 8) adj += 5;
+
+                // Salsas botaneras / condimentos suelen tener alto sodio aunque falten datos en OFF
+                const normCatName = normalizeSearchText(`${fullName} ${category}`);
+                if (!Number.isFinite(salt) && !Number.isFinite(sodium) && (normCatName.includes('salsa') || normCatName.includes('botan') || normCatName.includes('aderezo'))) {
+                    adj -= 8;
+                }
+
+                score = normalizeScoreValue(60 + adj) ?? 60;
             }
-
-            score = Math.max(5, Math.min(98, Math.round(score)));
 
             const seals = [];
             if (Number.isFinite(sugars) && sugars > 10) seals.push('EXCESO AZÚCARES');
@@ -3111,9 +3198,7 @@
                 benefits.push({ text: 'Consulta rápida sin necesidad de fotografía ni etiqueta legible.' });
             }
 
-            const rawCategories = String(offProduct.categories || '').split(',').map(c => c.trim()).filter(Boolean);
-            const category = rawCategories[rawCategories.length - 1] || offProduct.categories_old || 'Producto Empacado';
-            const imageUrl = offProduct.image_front_small_url || offProduct.image_url || null;
+            const summaryText = `Resultado vía Open Food Facts para "${searchTerm}" (${scoreOrigin}). Puntuación: ${score}/100.`;
 
             return {
                 product_name: fullName,
@@ -3123,7 +3208,8 @@
                 harmful,
                 benefits,
                 image_url: imageUrl,
-                summary: `Resultado rápido vía Open Food Facts para "${searchTerm}". Puntuación estimada: ${score}/100.`
+                summary: summaryText,
+                offContext: `Producto: ${fullName}. Categoría: ${category}. Azúcares/100g: ${sugars}. Sal/100g: ${salt}. Grasas sat/100g: ${satFat}.`
             };
         }
 
@@ -3148,9 +3234,25 @@
 
             try {
                 const { product } = await fetchFromOpenFoodFacts(query);
-                const analysisObj = buildNutriScanAnalysisFromOFF(product, query);
+                let analysisObj = buildNutriScanAnalysisFromOFF(product, query);
+
+                // Evaluar con el mismo criterio del motor IA (/api/analyze) si hay sesión activa
+                const aiAnalyzed = await analyzeOFFProductWithAI(
+                    product,
+                    analysisObj.product_name,
+                    analysisObj.category,
+                    analysisObj.offContext
+                );
+                if (aiAnalyzed) {
+                    analysisObj = {
+                        ...analysisObj,
+                        ...aiAnalyzed,
+                        image_url: aiAnalyzed.image_url || analysisObj.image_url
+                    };
+                }
+
                 renderAnalysis(analysisObj, analysisObj.image_url);
-                showToast(`Resultado encontrado en Open Food Facts: ${analysisObj.product_name}`, "success");
+                showToast(`Resultado encontrado: ${analysisObj.product_name}`, "success");
             } catch (err) {
                 showToast(err.message || "No se pudo completar la búsqueda.", "error");
             } finally {
