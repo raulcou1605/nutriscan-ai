@@ -153,15 +153,22 @@ module.exports = async function handler(req, res) {
             return res.status(500).json({ error: groqData.error?.message || 'Error en Groq API.' });
         }
 
-        let rawContent = groqData.choices[0].message.content.trim();
-        rawContent = rawContent.replace(/^```json\s*/, '').replace(/^```\s*/, '').replace(/\s*```$/, '');
-        
+        let rawContent = (groqData.choices?.[0]?.message?.content || '').trim();
+        rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        rawContent = rawContent.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+
+        const firstBrace = rawContent.indexOf('{');
+        const lastBrace = rawContent.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+            rawContent = rawContent.slice(firstBrace, lastBrace + 1);
+        }
+
         const analysis = JSON.parse(rawContent);
 
         if (profile.is_pro) {
             await supabase.from('scan_history').insert({
                 user_id: user.id,
-                product_name: analysis.name,
+                product_name: analysis.name || analysis.product_name || 'Plato / Producto analizado',
                 category: analysis.category,
                 score: analysis.score,
                 summary: analysis.summary,
