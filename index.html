@@ -302,11 +302,20 @@
 
                     <!-- Cambiar contraseña -->
                     <form id="change-password-form" onsubmit="handleChangePassword(event)" class="space-y-2.5 pt-1">
-                        <label for="new-password-input" class="block text-xs font-semibold text-slate-700">Cambiar contraseña</label>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="new-password-input" class="block text-xs font-semibold text-slate-700">Cambiar contraseña</label>
+                            <button type="button" id="toggle-password-visibility-btn" onclick="togglePasswordVisibility()"
+                                    class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700">
+                                👁️ Mostrar contraseñas
+                            </button>
+                        </div>
                         <input type="password" id="new-password-input" minlength="6" required placeholder="Nueva contraseña (mínimo 6 caracteres)"
+                               oninput="checkPasswordMatchLive()"
                                class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <input type="password" id="confirm-password-input" minlength="6" required placeholder="Confirmar nueva contraseña"
+                               oninput="checkPasswordMatchLive()"
                                class="w-full text-xs rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <p id="password-match-status" class="text-[11px] hidden"></p>
                         <button type="submit" id="change-password-btn"
                                 class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl transition text-xs">
                             Actualizar contraseña
@@ -1263,6 +1272,53 @@
             }
         }
 
+        function togglePasswordVisibility() {
+            const newInput = document.getElementById('new-password-input');
+            const confirmInput = document.getElementById('confirm-password-input');
+            const btn = document.getElementById('toggle-password-visibility-btn');
+            if (!newInput || !confirmInput) return;
+
+            const showText = newInput.type === 'password';
+            const nextType = showText ? 'text' : 'password';
+            newInput.type = nextType;
+            confirmInput.type = nextType;
+
+            if (btn) {
+                btn.textContent = showText ? '🙈 Ocultar contraseñas' : '👁️ Mostrar contraseñas';
+            }
+        }
+
+        function checkPasswordMatchLive() {
+            const newInput = document.getElementById('new-password-input');
+            const confirmInput = document.getElementById('confirm-password-input');
+            const statusEl = document.getElementById('password-match-status');
+            if (!newInput || !confirmInput || !statusEl) return;
+
+            const v1 = newInput.value;
+            const v2 = confirmInput.value;
+
+            if (!v1 && !v2) {
+                statusEl.classList.add('hidden');
+                statusEl.textContent = '';
+                return;
+            }
+
+            statusEl.classList.remove('hidden', 'text-emerald-600', 'text-rose-600');
+            if (!v2) {
+                statusEl.textContent = 'Escribe la misma contraseña en ambos campos para confirmar.';
+                statusEl.classList.add('text-slate-500');
+                return;
+            }
+
+            if (v1 === v2) {
+                statusEl.textContent = '✓ Las contraseñas coinciden.';
+                statusEl.classList.add('text-emerald-600');
+            } else {
+                statusEl.textContent = '✕ Las contraseñas aún no coinciden.';
+                statusEl.classList.add('text-rose-600');
+            }
+        }
+
         async function handleChangePassword(event) {
             event.preventDefault();
             const newPass = document.getElementById('new-password-input').value;
@@ -1293,6 +1349,7 @@
 
                 document.getElementById('new-password-input').value = '';
                 document.getElementById('confirm-password-input').value = '';
+                checkPasswordMatchLive();
                 feedbackEl.textContent = '¡Contraseña actualizada con éxito!';
                 feedbackEl.classList.add('text-emerald-600');
             } catch (err) {
