@@ -533,23 +533,58 @@
             container.classList.toggle('hidden');
         }
 
-        function handleVersusImage(slot, event) {
+        function compressImageFile(file, maxWidth = 1024, quality = 0.75) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        resolve({
+                            dataUrl,
+                            base64: dataUrl.split(',')[1],
+                            mime: 'image/jpeg'
+                        });
+                    };
+                    img.onerror = () => reject(new Error("No se pudo procesar la imagen."));
+                    img.src = reader.result;
+                };
+                reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleVersusImage(slot, event) {
             const file = event.target.files[0];
             if (!file) return;
 
-            const reader = new FileReader();
-            reader.onload = function() {
-                const base64 = reader.result.split(',')[1];
+            try {
+                const compressed = await compressImageFile(file);
+
                 if (slot === 1) {
-                    imageVersus1 = { base64, mime: file.type };
+                    imageVersus1 = { base64: compressed.base64, mime: compressed.mime };
                     const p1 = document.getElementById('preview-v1');
-                    p1.src = reader.result;
+                    p1.src = compressed.dataUrl;
                     p1.classList.remove('hidden');
                     document.getElementById('label-v1').classList.add('hidden');
                 } else {
-                    imageVersus2 = { base64, mime: file.type };
+                    imageVersus2 = { base64: compressed.base64, mime: compressed.mime };
                     const p2 = document.getElementById('preview-v2');
-                    p2.src = reader.result;
+                    p2.src = compressed.dataUrl;
                     p2.classList.remove('hidden');
                     document.getElementById('label-v2').classList.add('hidden');
                 }
@@ -559,8 +594,9 @@
                     btn.disabled = false;
                     btn.className = "w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl transition text-xs shadow-md cursor-pointer";
                 }
-            };
-            reader.readAsDataURL(file);
+            } catch (err) {
+                alert(err.message);
+            }
         }
 
         async function runVersusComparison() {
