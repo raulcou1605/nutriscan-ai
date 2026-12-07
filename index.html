@@ -515,6 +515,23 @@
                         <p id="mission-helper-text" class="text-[11px] text-slate-500 leading-snug"></p>
                     </div>
 
+                    <!-- CIERRE DE DIA Y COMPARATIVA CON AYER -->
+                    <div id="yesterday-comparison-card" class="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white p-3.5 rounded-2xl border border-slate-700/80 shadow-sm space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 bg-white/10 px-2.5 py-0.5 rounded-full">
+                                📊 Cierre de Día · vs. Ayer
+                            </span>
+                            <span id="logging-streak-pill" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                                0 días registrando
+                            </span>
+                        </div>
+                        <p id="yesterday-summary-headline" class="text-xs font-extrabold text-white leading-snug"></p>
+                        <div class="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-300">
+                            <span id="yesterday-delta-pill" class="font-bold text-emerald-300"></span>
+                            <span id="yesterday-moment-hint" class="text-[10px] text-slate-400 text-right"></span>
+                        </div>
+                    </div>
+
                     <!-- RESUMEN VISUAL: ANILLO DE PROMEDIO, SELLOS EVITADOS Y META DIARIA -->
                     <div id="daily-progress-summary" class="bg-gradient-to-br from-slate-50 via-emerald-50/40 to-teal-50/50 p-4 rounded-2xl border border-slate-200/80 space-y-4">
                         <!-- RACHAS Y GAMIFICACIÓN SALUDABLE -->
@@ -2533,6 +2550,162 @@
             }
         }
 
+        
+        // ==========================================
+        // CIERRE DE DIA Y COMPARATIVA CON AYER
+        // ==========================================
+        const DAILY_SNAPSHOTS_HISTORY_KEY = 'nutriscan_daily_snapshots_v1';
+
+        function getDateKeyOffset(daysOffset) {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() + Number(daysOffset || 0));
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getDailySnapshotsMap() {
+            try {
+                const raw = localStorage.getItem(DAILY_SNAPSHOTS_HISTORY_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveDailySnapshotsMap(mapObj) {
+            try {
+                const keys = Object.keys(mapObj).sort();
+                if (keys.length > 45) {
+                    const excess = keys.slice(0, keys.length - 45);
+                    excess.forEach(k => delete mapObj[k]);
+                }
+                localStorage.setItem(DAILY_SNAPSHOTS_HISTORY_KEY, JSON.stringify(mapObj));
+            } catch (err) {
+                console.warn("No se pudo guardar el historial diario de cierres:", err);
+            }
+        }
+
+        function recordTodaySnapshotFromItems(items) {
+            const list = Array.isArray(items) ? items : [];
+            const validScores = list
+                .map(i => Number(i.score))
+                .filter(n => !Number.isNaN(n));
+
+            if (validScores.length === 0) return;
+
+            const avgScore = Math.max(0, Math.min(100, Math.round(
+                validScores.reduce((acc, v) => acc + v, 0) / validScores.length
+            )));
+            const todayKey = getTodayDateKey();
+            const map = getDailySnapshotsMap();
+
+            map[todayKey] = {
+                dateKey: todayKey,
+                avgScore,
+                count: validScores.length,
+                updatedAt: Date.now()
+            };
+            saveDailySnapshotsMap(map);
+        }
+
+        function computeConsecutiveLoggingDays(map) {
+            let streak = 0;
+            let offset = 0;
+            // Si hoy aún no tiene registro, verificar desde ayer para no romper la racha en la mañana
+            if (!map[getDateKeyOffset(0)] && map[getDateKeyOffset(-1)]) {
+                offset = -1;
+            }
+            while (true) {
+                const key = getDateKeyOffset(offset);
+                if (map[key] && (Number(map[key].count) || 0) > 0) {
+                    streak += 1;
+                    offset -= 1;
+                } else {
+                    break;
+                }
+            }
+            return streak;
+        }
+
+        function updateYesterdayComparisonUI(items) {
+            const headlineEl = document.getElementById('yesterday-summary-headline');
+            const deltaEl = document.getElementById('yesterday-delta-pill');
+            const streakPillEl = document.getElementById('logging-streak-pill');
+            const momentHintEl = document.getElementById('yesterday-moment-hint');
+            if (!headlineEl || !deltaEl || !streakPillEl || !momentHintEl) return;
+
+            recordTodaySnapshotFromItems(items);
+
+            const map = getDailySnapshotsMap();
+            const todayKey = getTodayDateKey();
+            const yesterdayKey = getDateKeyOffset(-1);
+            const dayBeforeYesterdayKey = getDateKeyOffset(-2);
+
+            const todaySnap = map[todayKey] || null;
+            const yesterdaySnap = map[yesterdayKey] || null;
+            const prevToYesterdaySnap = map[dayBeforeYesterdayKey] || null;
+
+            const streakDays = computeConsecutiveLoggingDays(map);
+            streakPillEl.textContent = streakDays === 1
+                ? '🔥 Llevas 1 día registrando tu consumo'
+                : `🔥 Llevas ${streakDays} días registrando tu consumo`;
+
+            const hour = new Date().getHours();
+            momentHintEl.textContent = hour >= 19
+                ? 'Resumen de cierre nocturno'
+                : hour < 12
+                    ? 'Arranque de mañana'
+                    : 'Seguimiento del día';
+
+            if (yesterdaySnap && typeof yesterdaySnap.avgScore === 'number') {
+                const yScore = yesterdaySnap.avgScore;
+                let deltaText = 'Sin referencia previa a ayer';
+                let deltaColorClass = 'font-bold text-slate-300';
+
+                if (prevToYesterdaySnap && typeof prevToYesterdaySnap.avgScore === 'number') {
+                    const diff = yScore - prevToYesterdaySnap.avgScore;
+                    if (diff > 0) {
+                        deltaText = `(+${diff} pts vs. el día anterior)`;
+                        deltaColorClass = 'font-bold text-emerald-300';
+                    } else if (diff < 0) {
+                        deltaText = `(${diff} pts vs. el día anterior)`;
+                        deltaColorClass = 'font-bold text-rose-300';
+                    } else {
+                        deltaText = `(0 pts vs. el día anterior)`;
+                        deltaColorClass = 'font-bold text-amber-300';
+                    }
+                } else if (todaySnap && typeof todaySnap.avgScore === 'number') {
+                    const diffTodayVsYesterday = todaySnap.avgScore - yScore;
+                    if (diffTodayVsYesterday > 0) {
+                        deltaText = `(Hoy vas +${diffTodayVsYesterday} pts vs. ayer)`;
+                        deltaColorClass = 'font-bold text-emerald-300';
+                    } else if (diffTodayVsYesterday < 0) {
+                        deltaText = `(Hoy vas ${diffTodayVsYesterday} pts vs. ayer)`;
+                        deltaColorClass = 'font-bold text-amber-300';
+                    } else {
+                        deltaText = `(Igual que ayer)`;
+                        deltaColorClass = 'font-bold text-emerald-300';
+                    }
+                }
+
+                headlineEl.textContent = `Ayer cerraste con ${yScore}/100`;
+                deltaEl.textContent = deltaText;
+                deltaEl.className = deltaColorClass;
+            } else if (todaySnap && typeof todaySnap.avgScore === 'number') {
+                headlineEl.textContent = `Hoy llevas promedio de ${todaySnap.avgScore}/100`;
+                deltaEl.textContent = 'Aún sin cierre registrado de ayer';
+                deltaEl.className = 'font-bold text-emerald-300';
+            } else {
+                headlineEl.textContent = 'Aún no hay cierre registrado de ayer';
+                deltaEl.textContent = 'Registra tus comidas hoy para armar tu comparativa';
+                deltaEl.className = 'font-bold text-slate-300';
+            }
+        }
+
         function updateDailyProgressUI(items) {
             const ringEl = document.getElementById('daily-score-ring');
             const avgValueEl = document.getElementById('daily-avg-value');
@@ -2551,6 +2724,7 @@
 
             updateDiaryNavBadge(items);
             updateDailyMissionUI(items);
+            updateYesterdayComparisonUI(items);
 
             if (!items || items.length === 0) {
                 avgValueEl.textContent = '--';
