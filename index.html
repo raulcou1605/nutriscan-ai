@@ -495,6 +495,26 @@
                         <button type="button" onclick="resetDailyLog()" class="text-xs text-rose-500 font-semibold hover:underline shrink-0">Reiniciar Día</button>
                     </div>
 
+                    <!-- MISION DEL DIA (Cambia cada 24h y se marca sola) -->
+                    <div id="daily-mission-card" class="bg-white p-3.5 rounded-2xl border border-emerald-200/90 shadow-sm space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                                🎯 Misión del Día
+                            </span>
+                            <span id="mission-status-badge" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                Pendiente
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <p id="mission-goal-title" class="text-xs font-bold text-slate-800 leading-snug"></p>
+                            <span id="mission-progress-pill" class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg shrink-0"></span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="mission-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+                        <p id="mission-helper-text" class="text-[11px] text-slate-500 leading-snug"></p>
+                    </div>
+
                     <!-- RESUMEN VISUAL: ANILLO DE PROMEDIO, SELLOS EVITADOS Y META DIARIA -->
                     <div id="daily-progress-summary" class="bg-gradient-to-br from-slate-50 via-emerald-50/40 to-teal-50/50 p-4 rounded-2xl border border-slate-200/80 space-y-4">
                         <!-- RACHAS Y GAMIFICACIÓN SALUDABLE -->
@@ -1565,6 +1585,7 @@
                 document.getElementById('vs-p2-score').innerHTML = `Puntuación: <span class="px-2 py-0.5 rounded text-white ${c.product2.scoreBg}">${c.product2.score}/100</span>`;
 
                 document.getElementById('vs-summary').textContent = c.summary;
+                markVersusMissionCompletedToday();
                 document.getElementById('versus-result-box').classList.remove('hidden');
                 document.getElementById('versus-container').classList.add('hidden');
                 
@@ -2204,6 +2225,7 @@
             } else if (tabName === 'diary') {
                 if (window.isUserPro) loadDailyLog();
             }
+            updateDailyMissionUI(window.latestDailyItems || []);
             if (currentUser && window.isUserPro) {
                 loadDailyLog();
             } else if (tabName === 'history' && window.isUserPro) {
@@ -2370,6 +2392,147 @@
             badgeEl.style.display = 'inline-flex';
         }
 
+        
+        // ==========================================
+        // MISION DEL DIA (ROTACION CADA 24H + AUTO-CHECK)
+        // ==========================================
+        const DAILY_MISSION_STATE_KEY = 'nutriscan_daily_mission_v1';
+
+        function getDailyMissionCatalog() {
+            return [
+                {
+                    id: 'two_healthy_meals',
+                    title: 'Hoy registra al menos 2 comidas con puntaje ≥ 75',
+                    helper: 'Escanea o agrega 2 alimentos con calificación de 75 puntos o más en tu diario de hoy.',
+                    target: 2
+                },
+                {
+                    id: 'no_sugar_seals',
+                    title: 'Evita productos con exceso de azúcares en tu registro de hoy',
+                    helper: 'Mantén al menos 1 registro hoy sin el sello "EXCESO AZÚCARES" y sin exceso de azúcar.',
+                    target: 1
+                },
+                {
+                    id: 'compare_versus_once',
+                    title: 'Compara 1 opción en Modo Versus antes de elegir',
+                    helper: 'Usa el comparador Versus hoy para evaluar dos alternativas cara a cara.',
+                    target: 1
+                }
+            ];
+        }
+
+        function getMissionStateForToday() {
+            const todayKey = getTodayDateKey();
+            const catalog = getDailyMissionCatalog();
+            const dayNum = Math.floor(new Date(todayKey + 'T00:00:00').getTime() / (1000 * 60 * 60 * 24));
+            const defaultMission = catalog[Math.abs(dayNum) % catalog.length];
+
+            try {
+                const raw = localStorage.getItem(DAILY_MISSION_STATE_KEY);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && parsed.dateKey === todayKey && parsed.missionId) {
+                    const matched = catalog.find(m => m.id === parsed.missionId) || defaultMission;
+                    return {
+                        dateKey: todayKey,
+                        mission: matched,
+                        versusUsedToday: Boolean(parsed.versusUsedToday)
+                    };
+                }
+            } catch (_) {}
+
+            const freshState = {
+                dateKey: todayKey,
+                missionId: defaultMission.id,
+                versusUsedToday: false
+            };
+            saveMissionState(freshState);
+            return {
+                dateKey: todayKey,
+                mission: defaultMission,
+                versusUsedToday: false
+            };
+        }
+
+        function saveMissionState(stateObj) {
+            try {
+                localStorage.setItem(DAILY_MISSION_STATE_KEY, JSON.stringify({
+                    dateKey: stateObj.dateKey || getTodayDateKey(),
+                    missionId: stateObj.missionId || (stateObj.mission && stateObj.mission.id),
+                    versusUsedToday: Boolean(stateObj.versusUsedToday)
+                }));
+            } catch (err) {
+                console.warn("No se pudo guardar el estado de la Misión del Día:", err);
+            }
+        }
+
+        function markVersusMissionCompletedToday() {
+            const current = getMissionStateForToday();
+            if (!current.versusUsedToday) {
+                saveMissionState({
+                    dateKey: current.dateKey,
+                    missionId: current.mission.id,
+                    versusUsedToday: true
+                });
+            }
+            updateDailyMissionUI(window.latestDailyItems || []);
+        }
+
+        function itemHasExcessSugar(item) {
+            const sealsArr = Array.isArray(item?.seals) ? item.seals : [];
+            const sealsText = normalizeSearchText(sealsArr.join(' '));
+            const nameText = normalizeSearchText(item?.product_name || '');
+            return (
+                sealsText.includes('exceso azucar') ||
+                sealsText.includes('azucares') ||
+                nameText.includes('exceso azucar')
+            );
+        }
+
+        function updateDailyMissionUI(items) {
+            window.latestDailyItems = Array.isArray(items) ? items : [];
+            const titleEl = document.getElementById('mission-goal-title');
+            const badgeEl = document.getElementById('mission-status-badge');
+            const pillEl = document.getElementById('mission-progress-pill');
+            const barEl = document.getElementById('mission-progress-bar');
+            const helperEl = document.getElementById('mission-helper-text');
+            if (!titleEl || !badgeEl || !pillEl || !barEl || !helperEl) return;
+
+            const state = getMissionStateForToday();
+            const mission = state.mission;
+            const list = Array.isArray(items) ? items : [];
+
+            let currentCount = 0;
+            if (mission.id === 'two_healthy_meals') {
+                currentCount = list.filter(i => (Number(i.score) || 0) >= 75).length;
+            } else if (mission.id === 'no_sugar_seals') {
+                const hasSugarItem = list.some(itemHasExcessSugar);
+                const cleanItemsCount = list.filter(i => !itemHasExcessSugar(i)).length;
+                currentCount = (!hasSugarItem && cleanItemsCount >= 1) ? 1 : 0;
+            } else if (mission.id === 'compare_versus_once') {
+                currentCount = state.versusUsedToday ? 1 : 0;
+            }
+
+            const target = mission.target || 1;
+            const clampedCount = Math.min(currentCount, target);
+            const completed = currentCount >= target;
+            const pct = Math.max(0, Math.min(100, Math.round((clampedCount / target) * 100)));
+
+            titleEl.textContent = mission.title;
+            helperEl.textContent = mission.helper;
+            pillEl.textContent = `${clampedCount}/${target}`;
+            barEl.style.width = `${pct}%`;
+
+            if (completed) {
+                badgeEl.textContent = '✓ Completada';
+                badgeEl.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-xs';
+                barEl.className = 'h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500';
+            } else {
+                badgeEl.textContent = 'En progreso';
+                badgeEl.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                barEl.className = 'h-full bg-gradient-to-r from-amber-400 to-emerald-500 rounded-full transition-all duration-500';
+            }
+        }
+
         function updateDailyProgressUI(items) {
             const ringEl = document.getElementById('daily-score-ring');
             const avgValueEl = document.getElementById('daily-avg-value');
@@ -2387,6 +2550,7 @@
             const dailyGoalTarget = 4;
 
             updateDiaryNavBadge(items);
+            updateDailyMissionUI(items);
 
             if (!items || items.length === 0) {
                 avgValueEl.textContent = '--';
