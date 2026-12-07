@@ -592,6 +592,21 @@
                         </div>
                     </div>
 
+                    <!-- SUGERENCIA RAPIDA: QUE COMER HOY -->
+                    <div id="what-to-eat-today-card" class="bg-gradient-to-br from-emerald-50/90 via-teal-50/70 to-indigo-50/60 p-4 rounded-2xl border border-emerald-200/80 shadow-xs space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-900 bg-white/90 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                                🍽️ ¿Qué comer hoy?
+                            </span>
+                            <span id="what-to-eat-source-badge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600/10 text-emerald-800">
+                                Sugerencia rápida
+                            </span>
+                        </div>
+                        <p id="what-to-eat-headline" class="text-xs font-extrabold text-slate-900 leading-snug"></p>
+                        <p id="what-to-eat-suggestion" class="text-xs text-slate-700 leading-relaxed"></p>
+                        <div id="what-to-eat-pantry-tags" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+                    </div>
+
                     <div id="daily-items-list" class="space-y-2 max-h-80 overflow-y-auto text-xs text-slate-600">
                         <!-- Se cargan dinámicamente -->
                     </div>
@@ -2706,6 +2721,137 @@
             }
         }
 
+        
+        // ==========================================
+        // SUGERENCIA RAPIDA: QUE COMER HOY
+        // ==========================================
+        function itemHasExcessSodium(item) {
+            const sealsText = normalizeSearchText(Array.isArray(item?.seals) ? item.seals.join(' ') : '');
+            const nameText = normalizeSearchText(item?.product_name || '');
+            const catText = normalizeSearchText(item?.category || '');
+            return (
+                sealsText.includes('sodio') ||
+                sealsText.includes('sal') ||
+                nameText.includes('sodio') ||
+                nameText.includes('salsa') ||
+                nameText.includes('botana') ||
+                catText.includes('botan')
+            );
+        }
+
+        function getApprovedPantrySuggestions() {
+            const items = getSmartGroceryItems().filter(i => (Number(i.score) || 0) > 80);
+            const rawNotes = (userHealthProfile && userHealthProfile.notes) ? String(userHealthProfile.notes) : '';
+            const blockedTerms = rawNotes
+                .split(',')
+                .map(t => normalizeSearchText(t.trim()))
+                .filter(Boolean);
+
+            return items.filter(item => {
+                if (blockedTerms.length === 0) return true;
+                const hay = normalizeSearchText(`${item.name || ''} ${item.category || ''}`);
+                return !blockedTerms.some(term => containsTermWord(hay, term));
+            });
+        }
+
+        function buildWhatToEatSuggestion(dailyItems) {
+            const list = Array.isArray(dailyItems) ? dailyItems : [];
+            const pantryItems = getApprovedPantrySuggestions();
+            const pantryNames = pantryItems.map(p => String(p.name || '').trim()).filter(Boolean);
+            const pantryPreview = pantryNames.slice(0, 3);
+
+            const goal = (userHealthProfile && userHealthProfile.goal) ? String(userHealthProfile.goal) : 'general';
+            const rawNotes = (userHealthProfile && userHealthProfile.notes) ? String(userHealthProfile.notes).trim() : '';
+
+            const hadHighSugar = list.some(itemHasExcessSugar);
+            const hadHighSodium = list.some(itemHasExcessSodium);
+            const hasLowScoreMeal = list.some(i => (Number(i.score) || 0) < 55);
+
+            let headline = 'Arma una comida o colación balanceada para lo que resta del día';
+            let suggestion = 'Combina una fuente limpia de proteína magra, vegetales frescos o fibra y agua natural para mantener tu energía estable.';
+            let badgeText = pantryPreview.length > 0 ? 'Con tu Despensa Segura' : 'Equilibrio diario';
+
+            if (list.length === 0) {
+                if (pantryPreview.length > 0) {
+                    headline = `Empieza tu día con algo de tu Despensa Segura`;
+                    suggestion = `Puedes armar una comida o colación práctica usando aprobados como ${pantryPreview.join(', ')}, acompañada de vegetales frescos o fruta entera.`;
+                } else {
+                    headline = 'Aún no registras comidas hoy: elige una base ligera y saciante';
+                    suggestion = 'Opta por una opción con buena proteína (huevo, pollo, pescado, leguminosas o yogurt natural sin azúcar) y verduras o fibra.';
+                }
+            } else if (hadHighSugar && hadHighSodium) {
+                headline = 'Hoy ya hubo exceso de azúcar y sodio: compensa con algo ligero y fresco';
+                suggestion = pantryPreview.length > 0
+                    ? `Para equilibrar el resto del día, prioriza opciones frescas o sin sellos de tu Despensa Segura (${pantryPreview.join(', ')}) junto con verduras crujientes y abundante agua.`
+                    : 'Para equilibrar el resto del día, elige una comida o colación ligera sin salsas ni azúcares añadidos: por ejemplo, ensalada fresca con proteína a la plancha, pepino o calabacitas y agua natural.';
+                badgeText = 'Compensar azúcar y sodio';
+            } else if (hadHighSugar) {
+                headline = 'Hoy ya consumiste algo alto en azúcar: prioriza proteína y fibra';
+                suggestion = pantryPreview.length > 0
+                    ? `Para la siguiente comida o colación, apóyate en tus productos aprobados (${pantryPreview.join(', ')}) o combina proteína magra con fibra (avena natural, chía, verduras o ensalada) para evitar picos de glucosa.`
+                    : 'Para la siguiente comida o colación, elige algo bajo en azúcares añadidos con buena proteína y fibra (como pechuga o pescado asado, huevos con verduras, o yogurt natural sin endulzar).';
+                badgeText = 'Bajar carga de azúcar';
+            } else if (hadHighSodium) {
+                headline = 'Hoy ya hubo algo alto en sodio: ve por una opción ligera e hidratante';
+                suggestion = pantryPreview.length > 0
+                    ? `Para equilibrar el sodio de hoy, elige opciones sencillas de tu Despensa Segura (${pantryPreview.join(', ')}) sin condimentos salados y acompaña con alimentos ricos en agua y potasio como pepino, jitomate o calabacita.`
+                    : 'Para equilibrar el sodio de hoy, evita embutidos, botanas o salsas saladas en tu próxima comida; prefiere una opción ligera con verduras frescas, proteína natural y buena hidratación.';
+                badgeText = 'Equilibrar sodio';
+            } else if (hasLowScoreMeal) {
+                headline = 'Compensa con una comida o colación alta en nutrientes';
+                suggestion = pantryPreview.length > 0
+                    ? `Sube el balance del día eligiendo alguno de tus favoritos de Despensa Segura (${pantryPreview.join(', ')}) junto con una porción generosa de vegetales o fibra.`
+                    : 'Elige una comida o colación con buen aporte de proteína, fibra y micronutrientes (como verduras, leguminosas o proteína magra) para levantar tu promedio del día.';
+                badgeText = 'Levantar balance';
+            } else {
+                if (goal === 'ganancia_muscular') {
+                    headline = 'Refuerza tu aporte de proteína para el resto del día';
+                } else if (goal === 'perdida_peso' || goal === 'keto') {
+                    headline = 'Mantén una comida ligera, saciante y baja en azúcares';
+                } else if (goal === 'diabetes') {
+                    headline = 'Cuida tu respuesta glucémica con fibra y proteína';
+                } else if (goal === 'hipertension') {
+                    headline = 'Sigue cuidando el sodio con comida fresca y natural';
+                }
+
+                suggestion = pantryPreview.length > 0
+                    ? `Vas por buen camino hoy. Una idea rápida es combinar tus aprobados de Despensa Segura (${pantryPreview.join(', ')}) con vegetales frescos o una colación ligera acorde a tu objetivo.`
+                    : 'Vas por buen camino hoy. Mantén la constancia con una comida o colación sencilla basada en alimentos reales, buena proteína y fibra.';
+            }
+
+            if (rawNotes) {
+                suggestion += ` (Respetando tu perfil sin: ${rawNotes}).`;
+            }
+
+            return {
+                headline,
+                suggestion,
+                badgeText,
+                pantryTags: pantryPreview
+            };
+        }
+
+        function updateWhatToEatTodayUI(items) {
+            const headlineEl = document.getElementById('what-to-eat-headline');
+            const suggestionEl = document.getElementById('what-to-eat-suggestion');
+            const badgeEl = document.getElementById('what-to-eat-source-badge');
+            const tagsEl = document.getElementById('what-to-eat-pantry-tags');
+            if (!headlineEl || !suggestionEl || !badgeEl || !tagsEl) return;
+
+            const data = buildWhatToEatSuggestion(items);
+            headlineEl.textContent = data.headline;
+            suggestionEl.textContent = data.suggestion;
+            badgeEl.textContent = data.badgeText;
+
+            if (data.pantryTags && data.pantryTags.length > 0) {
+                tagsEl.innerHTML = data.pantryTags
+                    .map(t => `<span class="text-[10px] font-bold bg-emerald-100/90 text-emerald-900 border border-emerald-200 px-2 py-0.5 rounded-full">⭐ ${t}</span>`)
+                    .join('');
+            } else {
+                tagsEl.innerHTML = '';
+            }
+        }
+
         function updateDailyProgressUI(items) {
             const ringEl = document.getElementById('daily-score-ring');
             const avgValueEl = document.getElementById('daily-avg-value');
@@ -2725,6 +2871,7 @@
             updateDiaryNavBadge(items);
             updateDailyMissionUI(items);
             updateYesterdayComparisonUI(items);
+            updateWhatToEatTodayUI(items);
 
             if (!items || items.length === 0) {
                 avgValueEl.textContent = '--';
@@ -3152,6 +3299,9 @@
         }
 
         function renderSmartGroceryList() {
+            if (typeof updateWhatToEatTodayUI === 'function') {
+                updateWhatToEatTodayUI(window.latestDailyItems || []);
+            }
             updatePantryNavBadge();
             const container = document.getElementById('smart-grocery-aisles');
             if (!container) return;
