@@ -959,19 +959,15 @@
 
                 <!-- SECCIÓN DE MI CUENTA (CORREO, CAMBIAR CONTRASEÑA Y ELIMINAR CUENTA) -->
                 <div id="account-settings-section" class="w-full bg-white p-4 rounded-2xl shadow-sm border border-slate-200 text-left">
-                    <div class="flex items-center justify-between gap-2">
-                        <button type="button" onclick="toggleCollapsibleSection('account-settings-body', 'account-toggle-icon', this)"
-                                aria-expanded="false" aria-controls="account-settings-body"
-                                class="flex-1 flex items-center justify-between gap-2 text-left min-w-0">
-                            <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5 truncate">
-                                👤 Mi Cuenta y Seguridad
-                            </span>
-                            <span class="flex items-center gap-2 shrink-0">
-                                <span id="account-plan-badge" class="text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">FREE</span>
-                                <span id="account-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
-                            </span>
-                        </button>
-                    </div>
+                    <button type="button" onclick="toggleCollapsibleSection('account-settings-body', 'account-toggle-icon', this)"
+                            aria-expanded="false" aria-controls="account-settings-body"
+                            class="w-full flex items-center justify-between gap-2 text-left">
+                        <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            👤 Mi Cuenta y Seguridad
+                            <span id="account-plan-badge" class="text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">FREE</span>
+                        </span>
+                        <span id="account-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                    </button>
 
                     <div id="account-settings-body" class="hidden space-y-4 pt-3 mt-3 border-t border-slate-100">
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
