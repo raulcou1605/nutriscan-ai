@@ -902,15 +902,18 @@
             <!-- ========================================== -->
             <div id="tab-view-profile" class="tab-view hidden space-y-4">
                 <!-- PANEL DE PERFIL DE SALUD (PRO) -->
-                <div id="health-profile-card" class="w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-left space-y-3">
-                    <div class="flex items-center justify-between gap-2">
+                <div id="health-profile-card" class="w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-4 text-left">
+                    <button type="button" onclick="toggleCollapsibleSection('health-profile-body', 'health-profile-toggle-icon', this)"
+                            aria-expanded="false" aria-controls="health-profile-body"
+                            class="w-full flex items-center justify-between gap-2 text-left">
                         <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                             🩺 Perfil de Salud Personalizado
                             <span class="text-[10px] uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">PRO</span>
                         </span>
-                    </div>
+                        <span id="health-profile-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                    </button>
 
-                    <div id="health-profile-body" class="pt-2 border-t border-slate-100">
+                    <div id="health-profile-body" class="hidden pt-3 mt-3 border-t border-slate-100">
                         <!-- Vista para usuarios GRATUITOS -->
                         <div id="health-pro-locked" class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-300">
                             Configura alergias, diabetes, hipertensión u objetivos físicos para recibir alertas personalizadas en cada escaneo. 
