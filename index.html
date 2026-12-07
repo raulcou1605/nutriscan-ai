@@ -962,13 +962,15 @@
                     <div class="flex items-center justify-between gap-2">
                         <button type="button" onclick="toggleCollapsibleSection('account-settings-body', 'account-toggle-icon', this)"
                                 aria-expanded="false" aria-controls="account-settings-body"
-                                class="flex-1 flex items-center justify-between gap-2 text-left">
-                            <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                                class="flex-1 flex items-center justify-between gap-2 text-left min-w-0">
+                            <span class="text-sm font-bold text-slate-800 flex items-center gap-1.5 truncate">
                                 👤 Mi Cuenta y Seguridad
                             </span>
-                            <span id="account-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                            <span class="flex items-center gap-2 shrink-0">
+                                <span id="account-plan-badge" class="text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">FREE</span>
+                                <span id="account-toggle-icon" class="text-xs text-slate-400 transition-transform duration-200">▼</span>
+                            </span>
                         </button>
-                        <span id="account-plan-badge" class="text-[10px] uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold shrink-0">FREE</span>
                     </div>
 
                     <div id="account-settings-body" class="hidden space-y-4 pt-3 mt-3 border-t border-slate-100">
@@ -4544,11 +4546,11 @@
 
                 if (imgRatio > boxRatio) {
                     drawH = photoH;
-                    drawW = drawH * imgRatio;
+                    drawW = photoH * imgRatio;
                     drawX = photoX - (drawW - photoW) / 2;
                 } else {
                     drawW = photoW;
-                    drawH = drawW / imgRatio;
+                    drawH = photoW / imgRatio;
                     drawY = photoY - (drawH - photoH) / 2;
                 }
                 ctx.drawImage(loadedPhoto, drawX, drawY, drawW, drawH);
@@ -4559,127 +4561,103 @@
                 ctx.fillStyle = phGrad;
                 ctx.fillRect(photoX, photoY, photoW, photoH);
                 ctx.fillStyle = '#065f46';
-                ctx.font = 'bold 42px Arial, sans-serif';
+                ctx.font = 'bold 96px Arial, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('🔍 Escaneo Nutricional', photoX + photoW / 2, photoY + photoH / 2);
+                ctx.fillText('🥑', photoX + photoW / 2, photoY + photoH / 2 - 20);
+                ctx.font = 'bold 28px Arial, sans-serif';
+                ctx.fillText('Escaneo Nutricional', photoX + photoW / 2, photoY + photoH / 2 + 65);
                 ctx.textAlign = 'left';
             }
             ctx.restore();
 
             drawRoundedRectCanvas(ctx, photoX, photoY, photoW, photoH, 36);
             ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 2.5;
             ctx.stroke();
 
-            const infoY = photoY + photoH + 46;
-            ctx.fillStyle = '#64748b';
+            const infoY = photoY + photoH + 42;
+            ctx.fillStyle = '#059669';
             ctx.font = 'bold 24px Arial, sans-serif';
-            ctx.fillText(categoryText.toUpperCase().slice(0, 44), cardX + 56, infoY);
+            const catLines = wrapCanvasText(ctx, categoryText.toUpperCase(), cardW - 112, 1);
+            ctx.fillText(catLines[0], cardX + 56, infoY + 14);
 
             ctx.fillStyle = '#0f172a';
             ctx.font = 'bold 48px Arial, sans-serif';
-            const titleLines = wrapCanvasText(ctx, productName, photoW - 250, 2);
-            titleLines.forEach((line, idx) => {
-                ctx.fillText(line, cardX + 56, infoY + 52 + idx * 58);
+            const nameLines = wrapCanvasText(ctx, productName, cardW - 112, 2);
+            let currentTextY = infoY + 54;
+            nameLines.forEach((line) => {
+                ctx.fillText(line, cardX + 56, currentTextY);
+                currentTextY += 58;
             });
 
-            const badgeColor = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e';
-            const badgeW = 216;
-            const badgeH = 124;
-            const badgeX = cardX + cardW - 56 - badgeW;
-            const badgeY = infoY + 24;
+            const scoreBoxY = Math.max(currentTextY + 16, cardY + cardH - 270);
+            const scoreBoxH = 132;
+            const scoreAccent = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#f43f5e';
+            const scoreSoftBg = score >= 70 ? '#ecfdf5' : score >= 40 ? '#fffbeb' : '#fff1f2';
 
-            ctx.save();
-            ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-            ctx.shadowBlur = 20;
-            ctx.shadowOffsetY = 8;
-            drawRoundedRectCanvas(ctx, badgeX, badgeY, badgeW, badgeH, 28);
-            ctx.fillStyle = badgeColor;
+            drawRoundedRectCanvas(ctx, cardX + 56, scoreBoxY, cardW - 112, scoreBoxH, 28);
+            ctx.fillStyle = scoreSoftBg;
             ctx.fill();
-            ctx.restore();
-
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'center';
-            ctx.font = 'bold 54px Arial, sans-serif';
-            ctx.fillText(`${score}`, badgeX + badgeW / 2, badgeY + 46);
-            ctx.font = 'bold 22px Arial, sans-serif';
-            ctx.fillText('DE 100 PTS', badgeX + badgeW / 2, badgeY + 94);
-            ctx.textAlign = 'left';
-
-            const seals = Array.isArray(lastAnalyzedProduct.seals) ? lastAnalyzedProduct.seals.slice(0, 3) : [];
-            const sealsY = infoY + 185;
-            if (seals.length > 0) {
-                let chipX = cardX + 56;
-                ctx.font = 'bold 22px Arial, sans-serif';
-                for (const s of seals) {
-                    const label = `⚠️ ${String(s).trim()}`.slice(0, 28);
-                    const chipW = Math.min(photoW, ctx.measureText(label).width + 36);
-                    if (chipX + chipW > cardX + cardW - 56) break;
-                    drawRoundedRectCanvas(ctx, chipX, sealsY, chipW, 46, 14);
-                    ctx.fillStyle = '#fff1f2';
-                    ctx.fill();
-                    ctx.strokeStyle = '#fecdd3';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                    ctx.fillStyle = '#be123c';
-                    ctx.fillText(label, chipX + 18, sealsY + 24);
-                    chipX += chipW + 14;
-                }
-            } else {
-                drawRoundedRectCanvas(ctx, cardX + 56, sealsY, 430, 46, 14);
-                ctx.fillStyle = '#ecfdf5';
-                ctx.fill();
-                ctx.fillStyle = '#047857';
-                ctx.font = 'bold 22px Arial, sans-serif';
-                ctx.fillText('✓ Sin sellos críticos visibles', cardX + 76, sealsY + 24);
-            }
-
-            const footerY = cardY + cardH - 86;
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(cardX + 56, footerY - 26);
-            ctx.lineTo(cardX + cardW - 56, footerY - 26);
+            ctx.strokeStyle = scoreAccent;
+            ctx.lineWidth = 3;
             ctx.stroke();
 
-            ctx.fillStyle = '#0f172a';
+            ctx.fillStyle = '#334155';
             ctx.font = 'bold 26px Arial, sans-serif';
-            ctx.fillText('NutriScan AI · Escáner Nutricional', cardX + 56, footerY + 16);
+            ctx.fillText('Calificación Nutricional', cardX + 88, scoreBoxY + scoreBoxH / 2 + 2);
 
-            ctx.fillStyle = '#059669';
-            ctx.font = 'bold 24px Arial, sans-serif';
-            ctx.textAlign = 'right';
-            ctx.fillText(new Date().toLocaleDateString(), cardX + cardW - 56, footerY + 16);
+            const badgeW = 240;
+            const badgeH = 84;
+            const badgeX = cardX + cardW - 56 - 28 - badgeW;
+            const badgeY = scoreBoxY + (scoreBoxH - badgeH) / 2;
+            drawRoundedRectCanvas(ctx, badgeX, badgeY, badgeW, badgeH, 22);
+            ctx.fillStyle = scoreAccent;
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 40px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${score}/100`, badgeX + badgeW / 2, badgeY + badgeH / 2 + 2);
             ctx.textAlign = 'left';
 
-            currentShareCardDataUrl = canvas.toDataURL('image/png');
-            currentShareCardBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-            const slug = productName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'resultado';
-            currentShareCardFileName = `NutriScan_${slug}.png`;
+            const footerY = cardY + cardH - 58;
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 25px Arial, sans-serif';
+            ctx.fillText('Analizado con NutriScan AI · Escanea tus alimentos', cardX + 56, footerY);
 
-            return currentShareCardDataUrl;
+            const dataUrl = canvas.toDataURL('image/png');
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+
+            const cleanSlug = productName
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '_')
+                .replace(/^_+|_+$/g, '')
+                .slice(0, 32) || 'resultado';
+
+            currentShareCardDataUrl = dataUrl;
+            currentShareCardBlob = blob;
+            currentShareCardFileName = `NutriScan_${cleanSlug}.png`;
+
+            const previewImg = document.getElementById('share-card-preview-img');
+            if (previewImg) {
+                previewImg.src = dataUrl;
+            }
+
+            return { dataUrl, blob, fileName: currentShareCardFileName };
         }
 
         async function openShareResultModal() {
             if (!lastAnalyzedProduct) {
-                showToast("Primero analiza un producto o platillo para compartir.", "warning");
+                showToast("Primero escanea o selecciona un producto para compartir.", "warning");
                 return;
             }
 
             const modal = document.getElementById('share-card-modal');
             const previewImg = document.getElementById('share-card-preview-img');
-            if (!modal || !previewImg) return;
+            if (previewImg) previewImg.src = '';
+            if (modal) modal.classList.remove('hidden');
 
-            previewImg.src = '';
-            modal.classList.remove('hidden');
-            showToast("Generando tarjeta compartible...", "info");
-
-            const dataUrl = await renderShareResultCardCanvas();
-            if (dataUrl) {
-                previewImg.src = dataUrl;
-            } else {
-                showToast("No se pudo generar la imagen compartible.", "error");
-            }
+            await renderShareResultCardCanvas();
         }
 
         function closeShareResultModal() {
@@ -4689,7 +4667,7 @@
 
         function downloadGeneratedCard() {
             if (!currentShareCardDataUrl) {
-                showToast("La tarjeta aún no está lista.", "warning");
+                showToast("La tarjeta aún se está generando.", "warning");
                 return;
             }
             const link = document.createElement('a');
@@ -4698,240 +4676,411 @@
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            showToast("Tarjeta PNG descargada.", "success");
+            showToast("Imagen descargada en PNG.", "success");
         }
 
         async function shareGeneratedCard() {
             if (!currentShareCardBlob && currentShareCardDataUrl) {
-                currentShareCardBlob = await new Promise((resolve) => {
-                    const canvas = document.getElementById('share-card-canvas');
-                    if (!canvas) return resolve(null);
-                    canvas.toBlob(resolve, 'image/png');
-                });
+                await renderShareResultCardCanvas();
             }
 
-            if (!currentShareCardBlob) {
-                downloadGeneratedCard();
-                return;
-            }
-
-            const productName = String(lastAnalyzedProduct?.product_name || lastAnalyzedProduct?.name || 'Producto').trim();
+            const productName = String(lastAnalyzedProduct?.product_name || lastAnalyzedProduct?.name || 'este producto').trim();
             const score = Number(lastAnalyzedProduct?.score) || 0;
-            const shareText = `Analicé "${productName}" en NutriScan AI: ${score}/100 puntos.`;
+            const shareText = `🥗 Analicé "${productName}" en NutriScan AI y obtuvo ${score}/100.`;
 
-            try {
+            if (currentShareCardBlob && navigator.canShare && typeof File !== 'undefined') {
                 const fileObj = new File([currentShareCardBlob], currentShareCardFileName, { type: 'image/png' });
-                if (navigator.share && navigator.canShare && navigator.canShare({ files: [fileObj] })) {
-                    await navigator.share({
-                        title: 'NutriScan AI',
-                        text: shareText,
-                        files: [fileObj]
-                    });
-                    showToast("¡Tarjeta compartida con éxito!", "success");
-                    return;
-                }
-            } catch (err) {
-                if (err && err.name === 'AbortError') {
-                    return;
+                if (navigator.canShare({ files: [fileObj] })) {
+                    try {
+                        await navigator.share({
+                            title: 'NutriScan AI',
+                            text: shareText,
+                            files: [fileObj]
+                        });
+                        showToast("¡Tarjeta compartida con éxito!", "success");
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
                 }
             }
 
             downloadGeneratedCard();
             const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
-            showToast("Imagen descargada y WhatsApp listo para adjuntarla.", "info");
+            showToast("Imagen descargada. ¡Adjúntala en WhatsApp o Stories!", "info");
         }
 
         // ==========================================
-        // 4. RECORDATORIO SUAVE DE COMIDAS (SIN SATURAR)
+        // RECORDATORIO SUAVE DE COMIDAS (SIN SATURAR)
         // ==========================================
-        const GENTLE_REMINDER_PREFS_KEY = 'nutriscan_gentle_reminder_prefs_v1';
-        const GENTLE_REMINDER_DISMISSED_KEY = 'nutriscan_gentle_reminder_dismissed_v1';
-        const GENTLE_REMINDER_PUSH_LOG_KEY = 'nutriscan_gentle_reminder_push_log_v1';
+        const MEAL_REMINDER_PREFS_KEY = 'nutriscan_meal_reminder_prefs_v1';
+        const MEAL_REMINDER_DISMISS_KEY = 'nutriscan_meal_reminder_dismiss_v1';
+        const MEAL_REMINDER_PUSH_KEY = 'nutriscan_meal_reminder_push_v1';
 
-        const DEFAULT_GENTLE_REMINDER_PREFS = {
-            slots: {
-                desayuno: { enabled: true, time: '08:30', label: 'Desayuno', windowMinutes: 150 },
-                comida: { enabled: true, time: '14:00', label: 'Comida', windowMinutes: 180 },
-                cena: { enabled: true, time: '20:00', label: 'Cena', windowMinutes: 180 }
-            },
-            idleAlert: {
-                enabled: true,
-                hoursThreshold: 4
-            },
-            // Silencia fines de semana (0 = Dom, 6 = Sáb) por defecto para evitar fatiga
-            mutedDays: [0, 6]
-        };
-
-        let activeGentleReminderContext = null;
-
-        function getGentleReminderPrefs() {
-            try {
-                const raw = localStorage.getItem(GENTLE_REMINDER_PREFS_KEY);
-                const parsed = raw ? JSON.parse(raw) : null;
-                if (parsed && typeof parsed === 'object') {
-                    return {
-                        slots: {
-                            desayuno: {
-                                ...DEFAULT_GENTLE_REMINDER_PREFS.slots.desayuno,
-                                ...(parsed.slots && parsed.slots.desayuno ? parsed.slots.desayuno : {})
-                            },
-                            comida: {
-                                ...DEFAULT_GENTLE_REMINDER_PREFS.slots.comida,
-                                ...(parsed.slots && parsed.slots.comida ? parsed.slots.comida : {})
-                            },
-                            cena: {
-                                ...DEFAULT_GENTLE_REMINDER_PREFS.slots.cena,
-                                ...(parsed.slots && parsed.slots.cena ? parsed.slots.cena : {})
-                            }
-                        },
-                        idleAlert: {
-                            ...DEFAULT_GENTLE_REMINDER_PREFS.idleAlert,
-                            ...(parsed.idleAlert && typeof parsed.idleAlert === 'object' ? parsed.idleAlert : {})
-                        },
-                        mutedDays: Array.isArray(parsed.mutedDays)
-                            ? parsed.mutedDays.map(Number).filter(n => n >= 0 && n <= 6)
-                            : [...DEFAULT_GENTLE_REMINDER_PREFS.mutedDays]
-                    };
-                }
-            } catch (_) {}
-
+        function getDefaultReminderPreferences() {
             return {
                 slots: {
-                    desayuno: { ...DEFAULT_GENTLE_REMINDER_PREFS.slots.desayuno },
-                    comida: { ...DEFAULT_GENTLE_REMINDER_PREFS.slots.comida },
-                    cena: { ...DEFAULT_GENTLE_REMINDER_PREFS.slots.cena }
+                    desayuno: { enabled: true, time: '08:30', label: 'Desayuno' },
+                    comida:   { enabled: true, time: '14:00', label: 'Comida' },
+                    cena:     { enabled: true, time: '20:30', label: 'Cena' }
                 },
-                idleAlert: { ...DEFAULT_GENTLE_REMINDER_PREFS.idleAlert },
-                mutedDays: [...DEFAULT_GENTLE_REMINDER_PREFS.mutedDays]
+                idleReminder: { enabled: true, hours: 4 },
+                mutedDays: []
             };
         }
 
-        function saveGentleReminderPrefs(prefsObj) {
+        function getReminderPreferences() {
+            const defaults = getDefaultReminderPreferences();
             try {
-                localStorage.setItem(GENTLE_REMINDER_PREFS_KEY, JSON.stringify(prefsObj));
-            } catch (err) {
-                console.warn("No se pudieron guardar preferencias de recordatorio:", err);
+                const raw = localStorage.getItem(MEAL_REMINDER_PREFS_KEY);
+                if (!raw) return defaults;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return defaults;
+
+                return {
+                    slots: {
+                        desayuno: {
+                            enabled: parsed.slots?.desayuno?.enabled !== undefined ? Boolean(parsed.slots.desayuno.enabled) : defaults.slots.desayuno.enabled,
+                            time: parsed.slots?.desayuno?.time || defaults.slots.desayuno.time,
+                            label: 'Desayuno'
+                        },
+                        comida: {
+                            enabled: parsed.slots?.comida?.enabled !== undefined ? Boolean(parsed.slots.comida.enabled) : defaults.slots.comida.enabled,
+                            time: parsed.slots?.comida?.time || defaults.slots.comida.time,
+                            label: 'Comida'
+                        },
+                        cena: {
+                            enabled: parsed.slots?.cena?.enabled !== undefined ? Boolean(parsed.slots.cena.enabled) : defaults.slots.cena.enabled,
+                            time: parsed.slots?.cena?.time || defaults.slots.cena.time,
+                            label: 'Cena'
+                        }
+                    },
+                    idleReminder: {
+                        enabled: parsed.idleReminder?.enabled !== undefined ? Boolean(parsed.idleReminder.enabled) : defaults.idleReminder.enabled,
+                        hours: Number(parsed.idleReminder?.hours) || defaults.idleReminder.hours
+                    },
+                    mutedDays: Array.isArray(parsed.mutedDays) ? parsed.mutedDays.map(Number).filter(n => n >= 0 && n <= 6) : []
+                };
+            } catch (_) {
+                return defaults;
             }
         }
 
-        function isGentleReminderDismissedToday() {
+        function saveReminderPreferences(prefs) {
             try {
-                const raw = localStorage.getItem(GENTLE_REMINDER_DISMISSED_KEY);
-                if (!raw) return false;
-                const parsed = JSON.parse(raw);
-                return parsed && parsed.dateKey === getTodayDateKey() && Boolean(parsed.dismissed);
+                localStorage.setItem(MEAL_REMINDER_PREFS_KEY, JSON.stringify(prefs));
+            } catch (err) {
+                console.warn("No se pudieron guardar las preferencias de recordatorio:", err);
+            }
+        }
+
+        function syncReminderPreferencesToUI() {
+            const prefs = getReminderPreferences();
+
+            const desEnabled = document.getElementById('rem-slot-desayuno-enabled');
+            const desTime = document.getElementById('rem-slot-desayuno-time');
+            const comEnabled = document.getElementById('rem-slot-comida-enabled');
+            const comTime = document.getElementById('rem-slot-comida-time');
+            const cenEnabled = document.getElementById('rem-slot-cena-enabled');
+            const cenTime = document.getElementById('rem-slot-cena-time');
+            const idleEnabled = document.getElementById('rem-idle-enabled');
+            const idleHours = document.getElementById('rem-idle-hours');
+            const statusPill = document.getElementById('reminder-active-status-pill');
+
+            if (desEnabled) desEnabled.checked = prefs.slots.desayuno.enabled;
+            if (desTime) desTime.value = prefs.slots.desayuno.time;
+            if (comEnabled) comEnabled.checked = prefs.slots.comida.enabled;
+            if (comTime) comTime.value = prefs.slots.comida.time;
+            if (cenEnabled) cenEnabled.checked = prefs.slots.cena.enabled;
+            if (cenTime) cenTime.value = prefs.slots.cena.time;
+            if (idleEnabled) idleEnabled.checked = prefs.idleReminder.enabled;
+            if (idleHours) idleHours.value = String(prefs.idleReminder.hours || 4);
+
+            const dayInputs = document.querySelectorAll('#rem-muted-days-container input[type="checkbox"]');
+            dayInputs.forEach(cb => {
+                const dayNum = Number(cb.value);
+                cb.checked = prefs.mutedDays.includes(dayNum);
+            });
+
+            const anyActive = prefs.slots.desayuno.enabled || prefs.slots.comida.enabled || prefs.slots.cena.enabled || prefs.idleReminder.enabled;
+            if (statusPill) {
+                statusPill.textContent = anyActive ? 'Activo' : 'Pausado';
+                statusPill.className = anyActive
+                    ? 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full'
+                    : 'text-[10px] font-bold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full';
+            }
+
+            updatePushPermissionStatusUI();
+        }
+
+        function saveReminderPreferencesFromUI() {
+            const current = getReminderPreferences();
+
+            const desEnabled = document.getElementById('rem-slot-desayuno-enabled')?.checked ?? current.slots.desayuno.enabled;
+            const desTime = document.getElementById('rem-slot-desayuno-time')?.value || current.slots.desayuno.time;
+            const comEnabled = document.getElementById('rem-slot-comida-enabled')?.checked ?? current.slots.comida.enabled;
+            const comTime = document.getElementById('rem-slot-comida-time')?.value || current.slots.comida.time;
+            const cenEnabled = document.getElementById('rem-slot-cena-enabled')?.checked ?? current.slots.cena.enabled;
+            const cenTime = document.getElementById('rem-slot-cena-time')?.value || current.slots.cena.time;
+            const idleEnabled = document.getElementById('rem-idle-enabled')?.checked ?? current.idleReminder.enabled;
+            const idleHours = Number(document.getElementById('rem-idle-hours')?.value) || current.idleReminder.hours;
+
+            const mutedDays = Array.from(document.querySelectorAll('#rem-muted-days-container input[type="checkbox"]:checked'))
+                .map(cb => Number(cb.value));
+
+            const updated = {
+                slots: {
+                    desayuno: { enabled: desEnabled, time: desTime, label: 'Desayuno' },
+                    comida:   { enabled: comEnabled, time: comTime, label: 'Comida' },
+                    cena:     { enabled: cenEnabled, time: cenTime, label: 'Cena' }
+                },
+                idleReminder: { enabled: idleEnabled, hours: idleHours },
+                mutedDays
+            };
+
+            saveReminderPreferences(updated);
+            syncReminderPreferencesToUI();
+            evaluateGentleMealReminder();
+        }
+
+        function getDismissedReminderDate() {
+            try {
+                return localStorage.getItem(MEAL_REMINDER_DISMISS_KEY) || '';
             } catch (_) {
-                return false;
+                return '';
             }
         }
 
         function dismissGentleReminderForToday() {
             try {
-                localStorage.setItem(GENTLE_REMINDER_DISMISSED_KEY, JSON.stringify({
-                    dateKey: getTodayDateKey(),
-                    dismissed: true
-                }));
+                localStorage.setItem(MEAL_REMINDER_DISMISS_KEY, getTodayDateKey());
             } catch (_) {}
-
-            const bannerEl = document.getElementById('gentle-meal-banner');
-            if (bannerEl) bannerEl.classList.add('hidden');
-            showToast("Recordatorio ocultado por hoy para no saturarte.", "info");
+            const banner = document.getElementById('gentle-meal-banner');
+            if (banner) banner.classList.add('hidden');
+            showToast("Recordatorio ocultado por hoy.", "info");
         }
 
-        function syncGentleReminderPrefsToUI() {
-            const prefs = getGentleReminderPrefs();
-            ['desayuno', 'comida', 'cena'].forEach(slotKey => {
-                const chk = document.getElementById(`rem-slot-${slotKey}-enabled`);
-                const timeInp = document.getElementById(`rem-slot-${slotKey}-time`);
-                if (chk) chk.checked = Boolean(prefs.slots[slotKey].enabled);
-                if (timeInp) timeInp.value = prefs.slots[slotKey].time || DEFAULT_GENTLE_REMINDER_PREFS.slots[slotKey].time;
-            });
-
-            const idleChk = document.getElementById('rem-idle-enabled');
-            const idleSel = document.getElementById('rem-idle-hours');
-            if (idleChk) idleChk.checked = Boolean(prefs.idleAlert.enabled);
-            if (idleSel) idleSel.value = String(prefs.idleAlert.hoursThreshold || 4);
-
-            document.querySelectorAll('#rem-muted-days-container input[type="checkbox"]').forEach(cb => {
-                cb.checked = prefs.mutedDays.includes(Number(cb.value));
-            });
-
-            updateGentleReminderStatusPill(prefs);
-            updateGentlePushButtonState();
+        function parseHHMMToMinutes(hhmm) {
+            if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+            const [h, m] = hhmm.split(':').map(Number);
+            return h * 60 + m;
         }
 
-        function updateGentleReminderStatusPill(prefs) {
-            const pill = document.getElementById('reminder-active-status-pill');
-            if (!pill) return;
-            const dayOfWeek = new Date().getDay();
-            const isMutedToday = prefs.mutedDays.includes(dayOfWeek);
-            const anySlotOrIdleActive =
-                prefs.slots.desayuno.enabled ||
-                prefs.slots.comida.enabled ||
-                prefs.slots.cena.enabled ||
-                prefs.idleAlert.enabled;
+        function getCurrentMealSlotFromItems(items, prefs) {
+            const now = new Date();
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+            const list = Array.isArray(items) ? items : [];
 
-            if (isMutedToday) {
-                pill.textContent = 'Silenciado hoy';
-                pill.className = 'text-[10px] font-bold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full';
-            } else if (anySlotOrIdleActive) {
-                pill.textContent = 'Activo';
-                pill.className = 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full';
+            const slotOrder = [
+                { key: 'desayuno', label: 'Desayuno', defaultMin: 7 * 60, endMin: 12 * 60 },
+                { key: 'comida',   label: 'Comida',   defaultMin: 12 * 60, endMin: 18 * 60 },
+                { key: 'cena',     label: 'Cena',     defaultMin: 18 * 60, endMin: 23 * 60 + 59 }
+            ];
+
+            for (const s of slotOrder) {
+                const slotCfg = prefs.slots[s.key];
+                if (!slotCfg || !slotCfg.enabled) continue;
+                const cfgMin = parseHHMMToMinutes(slotCfg.time) ?? s.defaultMin;
+                const windowStart = Math.max(0, cfgMin - 60);
+                const windowEnd = Math.min(23 * 60 + 59, cfgMin + 150);
+
+                if (nowMinutes >= windowStart && nowMinutes <= windowEnd) {
+                    const alreadyLoggedInWindow = list.some(item => {
+                        if (!item?.created_at) return false;
+                        const d = new Date(item.created_at);
+                        if (isNaN(d.getTime())) return false;
+                        const itemMin = d.getHours() * 60 + d.getMinutes();
+                        return itemMin >= windowStart && itemMin <= windowEnd;
+                    });
+
+                    if (!alreadyLoggedInWindow) {
+                        return {
+                            key: s.key,
+                            label: s.label,
+                            reason: `Ventana configurada (${slotCfg.time})`
+                        };
+                    }
+                }
+            }
+
+            if (prefs.idleReminder.enabled) {
+                const idleHours = Number(prefs.idleReminder.hours) || 4;
+                const idleMs = idleHours * 60 * 60 * 1000;
+
+                if (list.length === 0) {
+                    if (now.getHours() >= 9) {
+                        return {
+                            key: 'snack',
+                            label: 'Registro del día',
+                            reason: `Sin registros hoy (umbral ${idleHours} hrs)`
+                        };
+                    }
+                } else {
+                    const latestMs = list.reduce((maxT, item) => {
+                        const t = item?.created_at ? new Date(item.created_at).getTime() : 0;
+                        return (!isNaN(t) && t > maxT) ? t : maxT;
+                    }, 0);
+
+                    if (latestMs > 0 && (Date.now() - latestMs) >= idleMs) {
+                        return {
+                            key: 'snack',
+                            label: 'Colación / Seguimiento',
+                            reason: `Han pasado ${idleHours} hrs desde tu último registro`
+                        };
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        function evaluateGentleMealReminder() {
+            const banner = document.getElementById('gentle-meal-banner');
+            if (!banner) return;
+
+            const todayKey = getTodayDateKey();
+            if (getDismissedReminderDate() === todayKey) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const prefs = getReminderPreferences();
+            const currentDay = new Date().getDay();
+            if (prefs.mutedDays.includes(currentDay)) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const items = Array.isArray(window.latestDailyItems) ? window.latestDailyItems : [];
+            const trigger = getCurrentMealSlotFromItems(items, prefs);
+
+            if (!trigger) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const pillEl = document.getElementById('gentle-banner-slot-pill');
+            const titleEl = document.getElementById('gentle-banner-title');
+            const descEl = document.getElementById('gentle-banner-desc');
+            const quickSlotSelect = document.getElementById('quick-meal-slot');
+
+            if (pillEl) pillEl.textContent = trigger.label;
+            if (titleEl) {
+                titleEl.textContent = trigger.key === 'snack'
+                    ? `¿Ya comiste algo? Regístralo en segundos`
+                    : `¿Aún no registras tu ${trigger.label.toLowerCase()} de hoy?`;
+            }
+            if (descEl) {
+                descEl.textContent = `${trigger.reason}. Toma una foto o anótalo rápido para mantener completo tu diagnóstico diario.`;
+            }
+            if (quickSlotSelect && ['desayuno', 'comida', 'cena', 'snack'].includes(trigger.key)) {
+                quickSlotSelect.value = trigger.key;
+            }
+
+            banner.classList.remove('hidden');
+            maybeTriggerGentleBrowserNotification(trigger, todayKey);
+        }
+
+        function triggerGentleReminderCamera() {
+            switchAppTab('scan');
+            triggerCamera();
+        }
+
+        function toggleQuickMealDrawer(forceOpen = null) {
+            const drawer = document.getElementById('quick-meal-drawer');
+            if (!drawer) return;
+            const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : drawer.classList.contains('hidden');
+            if (shouldOpen) {
+                drawer.classList.remove('hidden');
+                setTimeout(() => document.getElementById('quick-meal-name')?.focus(), 80);
             } else {
-                pill.textContent = 'Pausado';
-                pill.className = 'text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full';
+                drawer.classList.add('hidden');
             }
         }
 
-        function saveReminderPreferencesFromUI() {
-            const current = getGentleReminderPrefs();
-            ['desayuno', 'comida', 'cena'].forEach(slotKey => {
-                const chk = document.getElementById(`rem-slot-${slotKey}-enabled`);
-                const timeInp = document.getElementById(`rem-slot-${slotKey}-time`);
-                if (chk) current.slots[slotKey].enabled = chk.checked;
-                if (timeInp && timeInp.value) current.slots[slotKey].time = timeInp.value;
-            });
+        async function saveQuickMealEntry() {
+            const nameInput = document.getElementById('quick-meal-name');
+            const slotSelect = document.getElementById('quick-meal-slot');
+            const scoreInput = document.getElementById('quick-meal-score');
 
-            const idleChk = document.getElementById('rem-idle-enabled');
-            const idleSel = document.getElementById('rem-idle-hours');
-            if (idleChk) current.idleAlert.enabled = idleChk.checked;
-            if (idleSel) current.idleAlert.hoursThreshold = Number(idleSel.value) || 4;
+            const mealName = (nameInput?.value || '').trim();
+            if (!mealName) {
+                showToast("Escribe qué comiste para guardarlo rápido.", "warning");
+                nameInput?.focus();
+                return;
+            }
 
-            const muted = [];
-            document.querySelectorAll('#rem-muted-days-container input[type="checkbox"]').forEach(cb => {
-                if (cb.checked) muted.push(Number(cb.value));
-            });
-            current.mutedDays = muted;
+            const slotLabelMap = {
+                desayuno: 'Desayuno',
+                comida: 'Comida',
+                cena: 'Cena',
+                snack: 'Colación'
+            };
+            const slotKey = slotSelect?.value || 'snack';
+            const slotLabel = slotLabelMap[slotKey] || 'Comida';
+            const rawScore = Number(scoreInput?.value);
+            const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 80;
+            const formattedName = `${mealName} (${slotLabel})`;
 
-            saveGentleReminderPrefs(current);
-            updateGentleReminderStatusPill(current);
-            evaluateGentleMealReminder();
-            showToast("Preferencias de recordatorio guardadas.", "success");
+            if (currentUser && window.isUserPro) {
+                const { error } = await supabaseClient.from('daily_log').insert({
+                    user_id: currentUser.id,
+                    product_name: formattedName,
+                    category: slotLabel,
+                    score,
+                    seals: []
+                });
+
+                if (error) {
+                    showToast("No se pudo guardar en tu diario: " + error.message, "error");
+                    return;
+                }
+
+                if (nameInput) nameInput.value = '';
+                toggleQuickMealDrawer(false);
+                showToast(`⚡ "${formattedName}" guardado en consumo de hoy.`, "success");
+                await loadDailyLog();
+                evaluateGentleMealReminder();
+            } else {
+                const localEntry = {
+                    id: `local_${Date.now()}`,
+                    product_name: formattedName,
+                    category: slotLabel,
+                    score,
+                    seals: [],
+                    created_at: new Date().toISOString()
+                };
+                window.latestDailyItems = [localEntry, ...(window.latestDailyItems || [])];
+                if (nameInput) nameInput.value = '';
+                toggleQuickMealDrawer(false);
+                updateDailyProgressUI(window.latestDailyItems);
+                showToast(`⚡ "${formattedName}" registrado para hoy.`, "success");
+            }
         }
 
-        function updateGentlePushButtonState() {
+        function updatePushPermissionStatusUI() {
             const statusEl = document.getElementById('rem-push-status');
             const btnEl = document.getElementById('rem-enable-push-btn');
             if (!statusEl || !btnEl) return;
 
             if (!('Notification' in window)) {
-                statusEl.textContent = 'Push no compatible en este dispositivo';
+                statusEl.textContent = 'Notificaciones push no soportadas en este navegador';
                 btnEl.classList.add('hidden');
                 return;
             }
 
             if (Notification.permission === 'granted') {
-                statusEl.textContent = 'Notificaciones push: activadas';
-                btnEl.textContent = 'Activadas ✓';
+                statusEl.textContent = 'Avisos push activados (1 aviso suave/día)';
+                btnEl.textContent = 'Push activo ✓';
                 btnEl.disabled = true;
             } else if (Notification.permission === 'denied') {
-                statusEl.textContent = 'Notificaciones push: bloqueadas en navegador';
-                btnEl.classList.add('hidden');
+                statusEl.textContent = 'Avisos bloqueados en el navegador';
+                btnEl.disabled = true;
             } else {
                 statusEl.textContent = 'Notificaciones push: opcionales';
-                btnEl.textContent = 'Activar avisos push';
                 btnEl.disabled = false;
+                btnEl.textContent = 'Activar avisos push';
             }
         }
 
@@ -4942,233 +5091,32 @@
             }
             try {
                 const perm = await Notification.requestPermission();
-                updateGentlePushButtonState();
+                updatePushPermissionStatusUI();
                 if (perm === 'granted') {
                     showToast("¡Avisos push suaves activados!", "success");
-                    evaluateGentleMealReminder();
                 } else {
-                    showToast("Puedes seguir usando el banner sutil dentro de la app.", "info");
+                    showToast("No se activaron los avisos push.", "info");
                 }
-            } catch (err) {
-                showToast("No se pudo solicitar el permiso de notificaciones.", "warning");
+            } catch (_) {
+                showToast("No se pudo solicitar el permiso de notificación.", "warning");
             }
         }
 
-        function maybeTriggerGentleBrowserPush(reminderKey, title, body) {
+        function maybeTriggerGentleBrowserNotification(trigger, todayKey) {
             if (!('Notification' in window) || Notification.permission !== 'granted') return;
-            if (document.visibilityState === 'visible') return;
-
-            const todayKey = getTodayDateKey();
-            const fullKey = `${todayKey}__${reminderKey}`;
             try {
-                const raw = localStorage.getItem(GENTLE_REMINDER_PUSH_LOG_KEY);
-                const logObj = raw ? JSON.parse(raw) : {};
-                if (logObj[fullKey]) return;
-
-                new Notification(title, {
-                    body,
-                    tag: fullKey
+                const lastNotifiedDate = localStorage.getItem(MEAL_REMINDER_PUSH_KEY);
+                if (lastNotifiedDate === todayKey) return;
+                localStorage.setItem(MEAL_REMINDER_PUSH_KEY, todayKey);
+                new Notification('NutriScan AI · Recordatorio suave', {
+                    body: `¿Aún no registras tu ${trigger.label.toLowerCase()} de hoy? Regístralo en segundos.`,
+                    silent: true
                 });
-
-                logObj[fullKey] = Date.now();
-                localStorage.setItem(GENTLE_REMINDER_PUSH_LOG_KEY, JSON.stringify(logObj));
             } catch (_) {}
         }
 
-        function parseTimeToMinutes(hhmmStr) {
-            const parts = String(hhmmStr || '').split(':');
-            if (parts.length !== 2) return null;
-            const h = Number(parts[0]);
-            const m = Number(parts[1]);
-            if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
-            return h * 60 + m;
-        }
-
-        function evaluateGentleMealReminder() {
-            const bannerEl = document.getElementById('gentle-meal-banner');
-            if (!bannerEl) return;
-
-            const prefs = getGentleReminderPrefs();
-            updateGentleReminderStatusPill(prefs);
-
-            if (isGentleReminderDismissedToday()) {
-                bannerEl.classList.add('hidden');
-                return;
-            }
-
-            const now = new Date();
-            const dayOfWeek = now.getDay();
-            if (prefs.mutedDays.includes(dayOfWeek)) {
-                bannerEl.classList.add('hidden');
-                return;
-            }
-
-            const currentMinutes = now.getHours() * 60 + now.getMinutes();
-            const todayItems = Array.isArray(window.latestDailyItems) ? window.latestDailyItems : [];
-            const hasAnyLoggedToday = todayItems.length > 0;
-
-            let selectedReminder = null;
-
-            const slotOrder = ['desayuno', 'comida', 'cena'];
-            for (const slotKey of slotOrder) {
-                const slotCfg = prefs.slots[slotKey];
-                if (!slotCfg || !slotCfg.enabled) continue;
-
-                const startMin = parseTimeToMinutes(slotCfg.time);
-                if (startMin === null) continue;
-                const windowDur = Number(slotCfg.windowMinutes) || 150;
-                const endMin = startMin + windowDur;
-
-                if (currentMinutes >= startMin && currentMinutes <= endMin) {
-                    const alreadyLoggedInSlot = todayItems.some(item => {
-                        const itemSlot = normalizeSearchText(item.meal_slot || item.slot || '');
-                        if (itemSlot && itemSlot.includes(slotKey)) return true;
-                        if (!item.created_at) return false;
-                        const d = new Date(item.created_at);
-                        if (getDateKeyFromDate(d) !== getTodayDateKey()) return false;
-                        const itemMin = d.getHours() * 60 + d.getMinutes();
-                        return itemMin >= startMin - 45 && itemMin <= endMin + 30;
-                    });
-
-                    if (!alreadyLoggedInSlot) {
-                        selectedReminder = {
-                            key: `slot_${slotKey}`,
-                            slot: slotKey,
-                            label: slotCfg.label,
-                            badge: `⏰ Ventana de ${slotCfg.label} · ${slotCfg.time}`,
-                            title: `¿Ya tomaste tu ${slotCfg.label.toLowerCase()}?`,
-                            desc: `Aún no registras tu ${slotCfg.label.toLowerCase()} hoy. Escanéalo en un toque o anótalo rápido para completar tu diagnóstico.`
-                        };
-                        break;
-                    }
-                }
-            }
-
-            if (!selectedReminder && prefs.idleAlert.enabled && !hasAnyLoggedToday) {
-                const thresholdHours = Number(prefs.idleAlert.hoursThreshold) || 4;
-                const thresholdMinutes = thresholdHours * 60;
-                const dayAnchorMinutes = 8 * 60 + thresholdMinutes;
-                if (currentMinutes >= dayAnchorMinutes) {
-                    selectedReminder = {
-                        key: `idle_${thresholdHours}h`,
-                        slot: currentMinutes < 12 * 60 ? 'desayuno' : currentMinutes < 18 * 60 ? 'comida' : 'cena',
-                        label: 'Registro pendiente',
-                        badge: `⏳ ${thresholdHours}h+ sin registros hoy`,
-                        title: 'Llevas horas sin registrar alimentos hoy',
-                        desc: 'Un registro rápido o foto de etiqueta mantiene tu balance diario al día sin perder el hábito.'
-                    };
-                }
-            }
-
-            if (!selectedReminder) {
-                bannerEl.classList.add('hidden');
-                activeGentleReminderContext = null;
-                return;
-            }
-
-            activeGentleReminderContext = selectedReminder;
-            const badgeEl = document.getElementById('gentle-banner-badge');
-            const slotPillEl = document.getElementById('gentle-banner-slot-pill');
-            const titleEl = document.getElementById('gentle-banner-title');
-            const descEl = document.getElementById('gentle-banner-desc');
-            const quickSlotSel = document.getElementById('quick-meal-slot');
-
-            if (badgeEl) badgeEl.textContent = selectedReminder.badge;
-            if (slotPillEl) slotPillEl.textContent = selectedReminder.label;
-            if (titleEl) titleEl.textContent = selectedReminder.title;
-            if (descEl) descEl.textContent = selectedReminder.desc;
-            if (quickSlotSel && selectedReminder.slot) {
-                quickSlotSel.value = selectedReminder.slot;
-            }
-
-            bannerEl.classList.remove('hidden');
-            maybeTriggerGentleBrowserPush(selectedReminder.key, selectedReminder.title, selectedReminder.desc);
-        }
-
-        function getDateKeyFromDate(d) {
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-
-        function triggerGentleReminderCamera() {
-            switchAppTab('scan');
-            const camInput = document.getElementById('camera-input');
-            if (camInput) camInput.click();
-        }
-
-        function toggleQuickMealDrawer(forceOpen = null) {
-            const drawer = document.getElementById('quick-meal-drawer');
-            if (!drawer) return;
-            const shouldOpen = forceOpen === null ? drawer.classList.contains('hidden') : Boolean(forceOpen);
-            if (shouldOpen) {
-                drawer.classList.remove('hidden');
-                const nameInp = document.getElementById('quick-meal-name');
-                if (nameInp) setTimeout(() => nameInp.focus(), 60);
-            } else {
-                drawer.classList.add('hidden');
-            }
-        }
-
-        async function saveQuickMealEntry() {
-            const nameInp = document.getElementById('quick-meal-name');
-            const slotSel = document.getElementById('quick-meal-slot');
-            const scoreInp = document.getElementById('quick-meal-score');
-            if (!nameInp) return;
-
-            const foodName = nameInp.value.trim();
-            if (!foodName) {
-                showToast("Escribe qué comiste para guardarlo en segundos.", "warning");
-                nameInp.focus();
-                return;
-            }
-
-            const slotVal = slotSel ? slotSel.value : 'comida';
-            const rawScore = scoreInp ? Number(scoreInp.value) : 80;
-            const scoreVal = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 80;
-            const slotLabels = {
-                desayuno: 'Desayuno',
-                comida: 'Comida',
-                cena: 'Cena',
-                snack: 'Colación / Extra'
-            };
-
-            const newItem = {
-                id: `local_${Date.now()}`,
-                product_name: `${foodName} (${slotLabels[slotVal] || 'Comida'})`,
-                category: slotLabels[slotVal] || 'Registro rápido',
-                score: scoreVal,
-                seals: [],
-                created_at: new Date().toISOString()
-            };
-
-            if (currentUser && window.isUserPro) {
-                const { error } = await supabaseClient.from('daily_log').insert({
-                    user_id: currentUser.id,
-                    product_name: newItem.product_name,
-                    category: newItem.category,
-                    score: newItem.score,
-                    seals: []
-                });
-                if (error) {
-                    showToast("Error al guardar en diario: " + error.message, "error");
-                    return;
-                }
-                await loadDailyLog();
-            } else {
-                window.latestDailyItems = [newItem, ...(Array.isArray(window.latestDailyItems) ? window.latestDailyItems : [])];
-                updateDailyProgressUI(window.latestDailyItems);
-            }
-
-            nameInp.value = '';
-            toggleQuickMealDrawer(false);
-            evaluateGentleMealReminder();
-            showToast(`⚡ "${foodName}" registrado en tu consumo de hoy.`, "success");
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            syncGentleReminderPrefsToUI();
+        document.addEventListener('DOMContentLoaded', () => {
+            syncReminderPreferencesToUI();
             evaluateGentleMealReminder();
             setInterval(evaluateGentleMealReminder, 60000);
         });
